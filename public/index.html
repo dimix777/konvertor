@@ -1378,7 +1378,7 @@ function cRenderQ() {
   $('cldGo').disabled = !cQueue.length;
 }
 async function api(path, opt = {}) {
-  const h = Object.assign({}, opt.headers || {}); if (cKey) h['x-key'] = cKey;
+  const h = Object.assign({}, opt.headers || {}); if (cKey) h['x-key'] = encodeURIComponent(cKey);
   const r = await fetch(path, { ...opt, headers: h });
   const d = await r.json().catch(() => ({}));
   if (!r.ok) { const e = new Error(d.error || ('Chyba ' + r.status)); e.status = r.status; throw e; }
@@ -1397,7 +1397,9 @@ document.querySelector('.tabs').addEventListener('click', (e) => { if (e.target.
 if (document.querySelector('[data-tab=cld]').getAttribute('aria-selected') === 'true') { cInited = true; cInit(); }
 $('cldKeySave').onclick = async () => {
   cKey = $('cldKey').value.trim(); if (!cKey) return;
-  try { const d = await api('/api/ping'); if (!d.owner) throw new Error('Kľúč nesedí'); try { localStorage.setItem('konv-key', cKey); } catch {} $('cldKeyCard').hidden = true; toast('Kľúč uložený'); cList(); }
+  try { const d = await api('/api/ping');
+    if (!d.keySet) throw new Error('Na serveri kľúč nie je. V Cloudflare ho pridaj v projekte konvertor → Settings → Variables and Secrets (nie v časti Build), typ Secret, názov UPLOAD_KEY, a ťukni Deploy.');
+    if (!d.owner) throw new Error('Kľúč nesedí s tým v Cloudflare. Skontroluj veľké a malé písmená.'); try { localStorage.setItem('konv-key', cKey); } catch {} $('cldKeyCard').hidden = true; toast('Kľúč uložený'); cList(); }
   catch (e) { $('cldKeyMsg').textContent = e.message; }
 };
 $('cldPick').onclick = () => $('cldIn').click();
@@ -1406,7 +1408,7 @@ $('cldQ').addEventListener('click', (e) => { const b = e.target.closest('[data-x
 $('cldPwShow').onclick = () => { const i = $('cldPw'); i.type = i.type === 'password' ? 'text' : 'password'; $('cldPwShow').textContent = i.type === 'password' ? 'Ukázať' : 'Skryť'; };
 function xhrPut(url, body, onP) {
   return new Promise((res, rej) => {
-    const x = new XMLHttpRequest(); x.open('PUT', url); x.setRequestHeader('x-key', cKey);
+    const x = new XMLHttpRequest(); x.open('PUT', url); x.setRequestHeader('x-key', encodeURIComponent(cKey));
     x.upload.onprogress = (e) => onP && onP(e.loaded);
     x.onload = () => { try { const d = JSON.parse(x.responseText); x.status < 300 ? res(d) : rej(new Error(d.error || 'Chyba ' + x.status)); } catch { rej(new Error('Chyba ' + x.status)); } };
     x.onerror = () => rej(new Error('Spojenie zlyhalo')); cancelFn = () => x.abort(); x.onabort = () => rej(new Error('zrušené'));

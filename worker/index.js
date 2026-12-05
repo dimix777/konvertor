@@ -13,9 +13,12 @@ async function pwHash(pw, salt) {
   const k = await crypto.subtle.importKey('raw', enc.encode(pw), 'PBKDF2', false, ['deriveBits']);
   return hex(await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: enc.encode(salt), iterations: 5000 }, k, 256));
 }
-async function dlToken(env, id, meta) { return hex(await crypto.subtle.digest('SHA-256', enc.encode(id + ':' + (meta.pw || '') + ':' + (env.UPLOAD_KEY || '')))).slice(0, 32); }
+async function dlToken(env, id, meta) { return hex(await crypto.subtle.digest('SHA-256', enc.encode(id + ':' + (meta.pw || '') + ':' + envKey(env)))).slice(0, 32); }
 function eqStr(a, b) { if (typeof a !== 'string' || typeof b !== 'string' || a.length !== b.length) return false; let r = 0; for (let i = 0; i < a.length; i++) r |= a.charCodeAt(i) ^ b.charCodeAt(i); return r === 0; }
-const isOwner = (req, env) => !!env.UPLOAD_KEY && eqStr(req.headers.get('x-key') || '', env.UPLOAD_KEY);
+// kľúč môže obsahovať aj diakritiku (posiela sa zakódovaný) a medzery okolo sa ignorujú
+const envKey = (env) => String(env.UPLOAD_KEY || '').trim();
+const reqKey = (req) => { const h = req.headers.get('x-key') || ''; try { return decodeURIComponent(h).trim(); } catch { return h.trim(); } };
+const isOwner = (req, env) => !!envKey(env) && eqStr(reqKey(req), envKey(env));
 
 async function getMeta(env, id) {
   if (!/^[a-z0-9]{6,20}$/.test(id)) return null;
@@ -51,7 +54,7 @@ export default {
     const seg = p.split('/').filter(Boolean); // api, ...
     const m0 = req.method;
     try {
-      if (seg[1] === 'ping') return json({ ok: true, keySet: !!env.UPLOAD_KEY, owner: isOwner(req, env) });
+      if (seg[1] === 'ping') return json({ ok: true, keySet: !!envKey(env), owner: isOwner(req, env), sent: !!reqKey(req) });
       if (seg[1] === 'list' && m0 === 'GET') {
         if (!isOwner(req, env)) return err('Nesprávny kľúč', 401);
         const out = []; let cur;
@@ -65,7 +68,7 @@ export default {
       }
       if (seg[1] !== 'box') return err('Neznáma adresa', 404);
       if (seg.length === 2 && m0 === 'POST') {
-        if (!env.UPLOAD_KEY) return err('Na Workeri chýba tajomstvo UPLOAD_KEY', 403);
+        if (!envKey(env)) return err('Na Workeri chýba tajomstvo UPLOAD_KEY', 403);
         if (!isOwner(req, env)) return err('Nesprávny kľúč', 401);
         const b = await req.json();
         const id = rid(10); const salt = rid(16);
