@@ -347,6 +347,12 @@ details.card summary{font-family:"Inter Tight",Inter,sans-serif;font-weight:700;
   <div class="lbl">PDF</div><p style="margin:0">Otvorí PDF a obrázky. Uloží PDF, JPG, PNG, TXT a ZIP pri viacerých súboroch.</p>
   <p class="mut">MOV, HEIC, WAV ani FLAC sa uložiť nedajú – Claude ich zo stránky nepustí. Najbližšie náhrady: MP4, JPG, M4A (ALAC je bezstratový ako WAV/FLAC).</p>
 </details>
+<footer class="ver" id="ver">
+  <span>Konvertor · verzia <b id="verV"></b></span>
+  <span id="verMsg"></span>
+  <button class="chip" id="verBtn">Skontrolovať aktualizáciu</button>
+</footer>
+<style>.ver{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;justify-content:center;text-align:center;color:var(--mut);font-size:13px;margin:22px 0 10px}.ver b{color:var(--ink);font-weight:600}.ver .new{color:var(--cor);font-weight:600}</style>
 </main>
 
 <!-- ============ EDITOR STRANY ============ -->
@@ -1369,7 +1375,26 @@ $('txtSave').onclick = () => saveFile('text.txt', $('txtA').value);
 /* =====================================================================
    CLOUD – dočasné súbory na prenos do počítača
    ===================================================================== */
-const APPV = '2026-12-05c';
+const APPV = '2026-12-05d';
+/* --- verzia a aktualizácia --- */
+$('verV').textContent = APPV;
+async function verCheck(manual) {
+  if (!/^https?:$/.test(location.protocol) || /claude/.test(location.hostname) || window.claude) { if (manual) toast('Verzia v Claude sa aktualizuje sama.'); return; }
+  $('verMsg').textContent = manual ? 'Kontrolujem…' : '';
+  try {
+    const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' }); const d = await r.json();
+    if (d.v && d.v !== APPV) { $('verMsg').innerHTML = `<span class="new">Nová verzia ${esc(d.v)}</span>`; $('verBtn').textContent = 'Aktualizovať'; $('verBtn').dataset.go = '1'; if (!manual) toast('Je dostupná nová verzia – ťukni dole Aktualizovať.'); }
+    else if (manual) { $('verMsg').textContent = 'Máš najnovšiu verziu.'; }
+  } catch { if (manual) $('verMsg').textContent = 'Bez internetu – skús neskôr.'; }
+}
+async function verUpdate() {
+  $('verMsg').textContent = 'Aktualizujem…';
+  try { const reg = await navigator.serviceWorker?.getRegistration(); if (reg) await reg.update(); } catch {}
+  try { for (const k of await caches.keys()) await caches.delete(k); } catch {}
+  location.reload();
+}
+$('verBtn').onclick = () => $('verBtn').dataset.go ? verUpdate() : verCheck(true);
+setTimeout(() => verCheck(false), 2500);
 const cloudOK = /^https?:$/.test(location.protocol) && !/claude/.test(location.hostname) && !window.claude;
 let cQueue = [], cKey = ''; try { cKey = localStorage.getItem('konv-key') || ''; } catch {}
 const cExp = chips('cldExp');
