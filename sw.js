@@ -1,0 +1,15 @@
+// Konvertor – offline režim. Súbory appky sa uložia v telefóne; spracovanie nikdy nejde na server.
+const V = 'konvertor-v4';
+const FILES = ['./', 'index.html', 'manifest.json', 'icon-192.png', 'icon-512.png', 'apple-touch-icon.png',
+  'ff/worker.js', 'ff/ffmpeg-core.js', 'lib/jszip.min.js', 'lib/pdf-lib.min.js', 'lib/pdf.min.js', 'lib/pdf.worker.min.js', 'lib/mediabunny.min.js'];
+self.addEventListener('install', (e) => { e.waitUntil(caches.open(V).then((c) => c.addAll(FILES)).then(() => self.skipWaiting())); });
+self.addEventListener('activate', (e) => { e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== V).map((k) => caches.delete(k)))).then(() => self.clients.claim())); });
+self.addEventListener('fetch', (e) => {
+  const u = new URL(e.request.url);
+  if (e.request.method !== 'GET' || u.origin !== location.origin) return;
+  if (u.pathname.endsWith('.wasm') || u.pathname.endsWith('.bin')) return; // veľký konvertor si appka drží sama v pamäti telefónu
+  e.respondWith(caches.match(e.request, { ignoreSearch: true }).then((hit) => hit || fetch(e.request).then((r) => {
+    if (r.ok) { const cp = r.clone(); caches.open(V).then((c) => c.put(e.request, cp)); }
+    return r;
+  }).catch(() => caches.match('index.html'))));
+});

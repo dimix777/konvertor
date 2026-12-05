@@ -1,0 +1,1411 @@
+<!DOCTYPE html>
+<html lang="sk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<title>Konvertor</title>
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Konvertor">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#00463c">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600;700&family=Inter:wght@400;500;600&display=swap">
+<style>
+/* VOICE: praktický nástroj do vrecka, rýchly a pokojný
+   IDEA: strižňa / svetelný stôl – jedna pracovná plocha, nad ňou výsledok
+   PICTURE: náhľad súboru, ktorý práve upravuješ, je obrazom stránky
+   COLOUR and TYPE: tmavozelená hlavička, biela plocha, limetková a koralová; Inter Tight + Inter
+   LAYOUT: jeden stĺpec pre telefón, karty nastavení pod náhľadom, akcie dole */
+:root{color-scheme:light dark;--bg:light-dark(#f4f6f4,#0c1412);--card:light-dark(#fff,#15211e);--ink:light-dark(#0f1a17,#e7efea);--mut:light-dark(#5b6b66,#93a59f);--line:light-dark(#dfe6e2,#26352f);--g:#00463c;--g2:light-dark(#00634f,#3fbf98);--lime:#e6f5c8;--cor:#ff6f59;--chip:light-dark(#edf2ef,#1c2a26)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,-apple-system,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
+h1,h2,h3{font-family:"Inter Tight",Inter,sans-serif;line-height:1.1;margin:0;text-wrap:balance}
+button,input,select,textarea{font:inherit;color:inherit}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.top{background:var(--g);color:#fff;padding:18px max(4vw,16px) 0}
+.top h1{font-size:30px}
+.top p{margin:4px 0 14px;color:var(--lime);font-size:14px}
+.tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;position:sticky;top:0;z-index:20;background:var(--g);padding:6px max(4vw,16px) 10px;margin:0}
+.tabs button{border:0;border-radius:12px;padding:10px 4px;min-height:44px;background:rgba(255,255,255,.08);color:#d9ece4;font-weight:600;font-size:15px;cursor:pointer}
+.tabs button[aria-selected=true]{background:var(--lime);color:var(--g)}
+.tabs button:focus-visible,.btn:focus-visible,.chip:focus-visible{outline:3px solid var(--cor);outline-offset:2px}
+</style>
+<header class="top">
+  <h1>Konvertor</h1>
+  <p>Obrázky, video, zvuk a PDF – všetko sa spracuje priamo v tvojom iPhone, nič sa neodosiela.</p>
+</header>
+<nav class="tabs" role="tablist">
+  <button role="tab" data-tab="img" aria-selected="true">Obrázky</button>
+  <button role="tab" data-tab="vid" aria-selected="false">Video</button>
+  <button role="tab" data-tab="aud" aria-selected="false">Zvuk</button>
+  <button role="tab" data-tab="pdf" aria-selected="false">PDF</button>
+</nav>
+
+<style>
+main{max-width:760px;margin:0 auto;padding:14px max(3vw,12px) 120px}
+.panel[hidden]{display:none}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:14px;margin-bottom:12px}
+.card h3{font-size:17px;margin-bottom:10px}
+.pick{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;border:2px dashed var(--line);border-radius:18px;min-height:150px;padding:18px;text-align:center;cursor:pointer;background:var(--card)}
+.pick b{font-family:"Inter Tight",Inter,sans-serif;font-size:20px}.pick span{color:var(--mut);font-size:14px}
+.pick input{position:absolute;opacity:0;width:1px;height:1px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{border:1px solid var(--line);background:var(--chip);border-radius:999px;padding:8px 13px;min-height:40px;font-size:14px;cursor:pointer;white-space:nowrap}
+.chip small{color:var(--mut);margin-left:4px;font-size:12px}
+.chip[aria-pressed=true]{background:var(--g2);border-color:var(--g2);color:#fff}.chip[aria-pressed=true] small{color:#e6f5c8}
+.chip:disabled{opacity:.4}
+.lbl{font-size:13px;color:var(--mut);margin:12px 0 6px;font-weight:500}
+.lbl:first-child{margin-top:0}
+input[type=number],input[type=text],select,textarea{border:1px solid var(--line);background:var(--chip);border-radius:10px;padding:9px 10px;font-size:16px;min-height:44px}
+input[type=number]{width:96px}
+input[type=range]{width:100%;accent-color:var(--g2);min-height:32px}
+.sw{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:44px;cursor:pointer}
+.sw input{width:22px;height:22px;accent-color:var(--g2)}
+.btn{border:0;border-radius:14px;padding:12px 16px;min-height:48px;font-weight:600;cursor:pointer;background:var(--chip);border:1px solid var(--line)}
+.btn.pri{background:var(--g2);border-color:var(--g2);color:#fff}
+.btn.big{width:100%;font-size:17px}
+.btn:disabled{opacity:.45}
+.est{display:flex;flex-wrap:wrap;gap:4px 16px;align-items:baseline;background:var(--lime);color:#0f2b24;border-radius:14px;padding:12px 14px;margin:0 0 12px}
+.est b{font-family:"Inter Tight",Inter,sans-serif;font-size:26px;white-space:nowrap}
+.est span{font-size:14px}
+.est.warn{background:#ffe1db}
+.mut{color:var(--mut);font-size:13px}
+.grid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px}
+.val{font-variant-numeric:tabular-nums;white-space:nowrap;font-weight:600}
+.sticky{position:sticky;bottom:10px;z-index:15;display:flex;gap:8px;margin-top:6px}
+.sticky .btn{flex:1;box-shadow:0 6px 20px rgba(0,0,0,.18)}
+</style>
+<main>
+
+<!-- ============ OBRÁZKY ============ -->
+<style>
+.files{display:flex;gap:8px;overflow-x:auto;padding-bottom:4px;scroll-snap-type:x mandatory}
+.fthumb{flex:none;width:72px;scroll-snap-align:start;position:relative;border:2px solid transparent;border-radius:12px;padding:0;background:none;cursor:pointer}
+.fthumb[aria-current=true]{border-color:var(--g2)}
+.fthumb img{width:68px;height:68px;object-fit:cover;border-radius:10px;display:block}
+.fthumb i{position:absolute;right:2px;top:2px;background:rgba(0,0,0,.6);color:#fff;border-radius:50%;width:22px;height:22px;font:600 13px/22px Inter;font-style:normal}
+.stage{position:relative;background:repeating-conic-gradient(var(--chip) 0 25%,var(--card) 0 50%) 0 0/20px 20px;border-radius:14px;overflow:hidden;display:flex;align-items:center;justify-content:center;min-height:240px;touch-action:none}
+.stage canvas{max-width:100%;max-height:56vh;display:block;cursor:grab}
+.stage .hint{position:absolute;left:8px;bottom:8px;background:rgba(0,0,0,.55);color:#fff;font-size:12px;padding:4px 8px;border-radius:8px}
+</style>
+<section class="panel" id="p-img">
+  <label class="pick" id="imgPick">
+    <input type="file" id="imgIn" accept="image/*,.heic,.heif,.avif,.tif,.tiff,.bmp,.gif,.webp,.dng" multiple>
+    <b>Vybrať obrázky</b><span>JPG, PNG, HEIC z iPhonu, WebP… Môžeš vybrať aj viac naraz.</span>
+  </label>
+  <div class="row" id="imgAnyRow" style="margin-top:10px;justify-content:center"><button class="btn" id="imgAnyBtn">Vybrať zo Súborov</button><input type="file" id="imgInAny" multiple hidden></div>
+  <p class="mut" id="imgAnyHint" style="text-align:center">Fotka sa nenačíta? Ak je len v iCloude, otvor ju najprv vo Fotkách, aby sa stiahla, alebo ju ulož do Súborov.</p>
+  <div id="imgWork" hidden>
+    <div class="card">
+      <div class="row" style="justify-content:space-between;margin-bottom:8px"><h3 style="margin:0" id="imgTitle">Náhľad</h3><div class="row"><button class="chip" id="imgAdd">+ Pridať</button><button class="chip" id="imgClr">Vymazať</button></div></div>
+      <div class="files" id="imgFiles"></div>
+      <div class="stage" id="imgStage" style="margin-top:8px"><canvas id="imgCv"></canvas><span class="hint" id="imgHint">Potiahni prstom pre posun výrezu</span></div>
+      <div class="row" style="margin-top:8px">
+        <button class="chip" id="rotL">↺ Otočiť</button><button class="chip" id="rotR">↻ Otočiť</button><button class="chip" id="flipH">⇋ Zrkadliť</button>
+        <span class="mut" id="zoomLbl" style="margin-left:auto">Priblíženie</span>
+      </div>
+      <input type="range" id="imgZoom" min="100" max="300" value="100" aria-label="Priblíženie výrezu">
+    </div>
+    <div class="est" id="imgEst"><b>–</b><span>odhad veľkosti</span></div>
+    <div class="card">
+      <h3>Rozmer</h3>
+      <div class="chips" id="imgSizes"></div>
+      <div id="imgOrientRow"><div class="lbl">Orientácia</div>
+        <div class="chips" id="imgOrient"><button class="chip" data-v="p" aria-pressed="true">Na výšku</button><button class="chip" data-v="l" aria-pressed="false">Na šírku</button></div></div>
+      <div id="imgPctRow"><div class="lbl">Zmenšiť / zväčšiť: <span class="val" id="imgPctV">100 %</span></div><input type="range" id="imgPct" min="5" max="400" step="5" value="100"></div>
+      <div id="imgCustomRow" hidden><div class="lbl">Vlastný rozmer (px)</div>
+        <div class="row"><input type="number" id="cw" value="1080" min="16" inputmode="numeric" aria-label="Šírka"> × <input type="number" id="ch" value="1080" min="16" inputmode="numeric" aria-label="Výška"></div></div>
+      <div id="imgFitRow"><div class="lbl">Keď nesedí pomer strán</div>
+        <div class="chips" id="imgFit"><button class="chip" data-v="crop" aria-pressed="true">Orezať</button><button class="chip" data-v="fit" aria-pressed="false">Celé s okrajmi</button></div>
+        <div class="row" id="bgRow" hidden style="margin-top:8px"><span class="mut">Farba okrajov</span><input type="color" id="imgBg" value="#ffffff" style="width:48px;height:36px;border:0;background:none"></div></div>
+    </div>
+    <div class="card">
+      <h3>Formát a kvalita</h3>
+      <div class="chips" id="imgFmt"><button class="chip" data-v="jpg" aria-pressed="true">JPG</button><button class="chip" data-v="png" aria-pressed="false">PNG</button><button class="chip" data-v="webp" aria-pressed="false">WebP</button><button class="chip" data-v="pdf" aria-pressed="false">PDF</button></div>
+      <label class="sw" style="margin-top:8px"><span>Presná veľkosť súboru</span><input type="checkbox" id="imgTgtOn"></label>
+      <div class="row" id="imgTgtRow" hidden><span>Najviac</span><input type="number" id="imgTgt" value="2" step="0.1" min="0.01" inputmode="decimal"><select id="imgTgtU"><option value="1048576">MB</option><option value="1024">KB</option></select></div>
+      <div id="imgModeRow" hidden><div class="lbl">Ako dosiahnuť veľkosť</div>
+        <div class="chips" id="imgMode"><button class="chip" data-v="q" aria-pressed="true">Znížiť kvalitu</button><button class="chip" data-v="res" aria-pressed="false">Len rozlíšenie <small>kvalita ostane</small></button></div></div>
+      <div id="imgQRow"><div class="lbl">Kvalita: <span class="val" id="imgQV">85 %</span></div><input type="range" id="imgQ" min="10" max="100" value="85"></div>
+      <label class="sw"><span>Inteligentné zmenšenie / zväčšenie<br><span class="mut">Postupné prepočítanie a doostrenie detailov</span></span><input type="checkbox" id="imgSharp" checked></label>
+    </div>
+    <div class="sticky"><button class="btn pri big" id="imgGo">Konvertovať</button></div>
+  </div>
+</section>
+
+<!-- ============ VIDEO ============ -->
+<style>
+.media{width:100%;max-height:52vh;border-radius:14px;background:#000;display:block}
+.trim{position:relative;height:44px;margin-top:6px}
+.trim input{position:absolute;inset:0;pointer-events:none;-webkit-appearance:none;appearance:none;background:none;margin:0}
+.trim input::-webkit-slider-thumb{pointer-events:auto;-webkit-appearance:none;width:26px;height:38px;border-radius:8px;background:var(--g2);border:3px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.4)}
+.trim input::-moz-range-thumb{pointer-events:auto;width:22px;height:34px;border-radius:8px;background:var(--g2);border:3px solid #fff}
+.trim .bar{position:absolute;left:13px;right:13px;top:17px;height:10px;border-radius:5px;background:var(--line)}
+.trim .sel{position:absolute;top:0;bottom:0;background:var(--cor);border-radius:5px}
+.tl{display:flex;justify-content:space-between;font-variant-numeric:tabular-nums;font-size:14px}
+.info{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:14px;color:var(--mut);margin-top:8px}
+.info b{color:var(--ink);font-weight:600}
+</style>
+<section class="panel" id="p-vid" hidden>
+  <label class="pick">
+    <input type="file" id="vidIn" accept="video/*,.mov,.mp4,.m4v,.webm,.mkv,.avi,.3gp,.mts,.m2ts,.wmv,.flv,.mpg,.mpeg,.ts">
+    <b>Vybrať video</b><span>Z galérie alebo Súborov – MOV z iPhonu, MP4, WebM…</span>
+  </label>
+  <div id="vidWork" hidden>
+    <div class="card">
+      <video id="vidEl" class="media" controls playsinline preload="metadata"></video>
+      <div class="info" id="vidInfo"></div>
+      <div class="row" style="margin-top:10px"><button class="chip" id="vidNew">Vybrať iné video</button><button class="chip" id="vidClr">Vymazať</button><button class="chip" id="vidToAud">Vytiahnuť zvuk →</button></div>
+    </div>
+    <div class="card" id="vidTrimCard"></div>
+    <div class="est" id="vidEst"><b>–</b><span>odhad veľkosti</span></div>
+    <div class="card" id="vidEngCard">
+      <h3>Spracovanie</h3>
+      <div class="chips" id="vidEng"><button class="chip" data-v="hw" aria-pressed="true">Čip telefónu <small>rýchle</small></button><button class="chip" data-v="ff" aria-pressed="false">Klasické</button></div>
+      <p class="mut" id="vidEngNote" style="margin:8px 0 0">Kóduje hardvérom iPhonu ako natívne appky – niekoľkonásobne rýchlejšie. Funguje pre MP4.</p>
+    </div>
+    <div class="card">
+      <label class="sw"><span>Rýchly strih bez prekódovania<br><span class="mut">Okamžité, kvalita aj formát ostanú pôvodné, strih na najbližší kľúčový snímok</span></span><input type="checkbox" id="vidCopy"></label>
+    </div>
+    <div id="vidOpts">
+    <div class="card">
+      <h3>Rozmer obrazu</h3>
+      <div class="chips" id="vidSizes"></div>
+      <div id="vidFitRow"><div class="lbl">Keď nesedí pomer strán</div>
+        <div class="chips" id="vidFit"><button class="chip" data-v="crop" aria-pressed="true">Orezať</button><button class="chip" data-v="fit" aria-pressed="false">Celé s čiernymi okrajmi</button></div></div>
+    </div>
+    <div class="card">
+      <h3>Formát a kvalita</h3>
+      <div class="chips" id="vidFmt"><button class="chip" data-v="mp4" aria-pressed="true">MP4 <small>H.264</small></button><button class="chip" data-v="webm" aria-pressed="false">WebM <small>pomalšie</small></button><button class="chip" data-v="gif" aria-pressed="false">GIF</button></div>
+      <label class="sw" style="margin-top:8px"><span>Presná veľkosť súboru</span><input type="checkbox" id="vidTgtOn"></label>
+      <div class="row" id="vidTgtRow" hidden><span>Najviac</span><input type="number" id="vidTgt" value="25" step="1" min="0.5" inputmode="decimal"><span>MB</span></div>
+      <div id="vidQRow"><div class="lbl">Kvalita: <span class="val" id="vidQV"></span></div><input type="range" id="vidQ" min="0" max="16" value="8"></div>
+      <div class="lbl">Snímky za sekundu</div>
+      <div class="chips" id="vidFps"><button class="chip" data-v="0" aria-pressed="true">Pôvodné</button><button class="chip" data-v="60" aria-pressed="false">60</button><button class="chip" data-v="30" aria-pressed="false">30</button><button class="chip" data-v="24" aria-pressed="false">24</button><button class="chip" data-v="15" aria-pressed="false">15</button><button class="chip" data-v="10" aria-pressed="false">10</button></div>
+      <div class="lbl" id="vidSpdL">Rýchlosť spracovania</div>
+      <div class="chips" id="vidSpd"><button class="chip" data-v="ultrafast" aria-pressed="true">Najrýchlejšie</button><button class="chip" data-v="veryfast" aria-pressed="false">Vyvážené</button><button class="chip" data-v="medium" aria-pressed="false">Menší súbor</button></div>
+      <label class="sw" style="margin-top:6px"><span>Bez zvuku</span><input type="checkbox" id="vidMute"></label>
+    </div>
+    </div>
+    <div class="sticky"><button class="btn" id="vidProbe">Presný odhad</button><button class="btn pri" id="vidGo">Konvertovať</button></div>
+  </div>
+</section>
+
+<!-- ============ ZVUK ============ -->
+<section class="panel" id="p-aud" hidden>
+  <label class="pick">
+    <input type="file" id="audIn" accept="audio/*,video/*,.m4a,.mp3,.wav,.aac,.flac,.ogg,.opus,.caf,.aiff,.aif,.amr,.wma,.mov,.mp4">
+    <b>Vybrať zvuk alebo video</b><span>Diktafón z iPhonu (M4A), MP3, WAV… Z videa vytiahne zvukovú stopu.</span>
+  </label>
+  <div id="audWork" hidden>
+    <div class="card">
+      <audio id="audEl" controls preload="metadata" style="width:100%"></audio>
+      <div class="info" id="audInfo"></div>
+      <div class="row" style="margin-top:10px"><button class="chip" id="audNew">Vybrať iný súbor</button><button class="chip" id="audClr">Vymazať</button></div>
+    </div>
+    <div class="card" id="audTrimCard"></div>
+    <div class="est" id="audEst"><b>–</b><span>odhad veľkosti</span></div>
+    <div class="card">
+      <h3>Formát a kvalita</h3>
+      <div class="chips" id="audFmt"><button class="chip" data-v="mp3" aria-pressed="true">MP3</button><button class="chip" data-v="m4a" aria-pressed="false">M4A <small>AAC</small></button><button class="chip" data-v="alac" aria-pressed="false">M4A bezstratovo <small>ALAC</small></button></div>
+      <label class="sw" style="margin-top:8px"><span>Presná veľkosť súboru</span><input type="checkbox" id="audTgtOn"></label>
+      <div class="row" id="audTgtRow" hidden><span>Najviac</span><input type="number" id="audTgt" value="5" step="0.5" min="0.1" inputmode="decimal"><span>MB</span></div>
+      <div id="audBrRow"><div class="lbl">Dátový tok</div>
+      <div class="chips" id="audBr"><button class="chip" data-v="64" aria-pressed="false">64 <small>reč</small></button><button class="chip" data-v="96" aria-pressed="false">96</button><button class="chip" data-v="128" aria-pressed="false">128</button><button class="chip" data-v="192" aria-pressed="true">192</button><button class="chip" data-v="256" aria-pressed="false">256</button><button class="chip" data-v="320" aria-pressed="false">320 <small>max</small></button></div></div>
+      <div class="lbl">Kanály a vzorkovanie</div>
+      <div class="chips"><span class="chips" id="audCh"><button class="chip" data-v="2" aria-pressed="true">Stereo</button><button class="chip" data-v="1" aria-pressed="false">Mono</button></span><span class="chips" id="audSr"><button class="chip" data-v="44100" aria-pressed="true">44,1 kHz</button><button class="chip" data-v="48000" aria-pressed="false">48 kHz</button></span></div>
+    </div>
+    <div class="card">
+      <h3>Úpravy</h3>
+      <div class="grid2">
+        <div><div class="lbl">Nábeh: <span class="val" id="fiV">0 s</span></div><input type="range" id="audFi" min="0" max="10" step="0.5" value="0"></div>
+        <div><div class="lbl">Doznenie: <span class="val" id="foV">0 s</span></div><input type="range" id="audFo" min="0" max="10" step="0.5" value="0"></div>
+      </div>
+      <div class="lbl">Hlasitosť: <span class="val" id="volV">100 %</span></div><input type="range" id="audVol" min="25" max="300" step="5" value="100">
+      <label class="sw"><span>Vyrovnať hlasitosť (normalizácia)</span><input type="checkbox" id="audNorm"></label>
+    </div>
+    <div class="sticky"><button class="btn pri big" id="audGo">Konvertovať</button></div>
+  </div>
+</section>
+
+<!-- ============ PDF ============ -->
+<style>
+.pages{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:10px}
+.pg{position:relative;background:var(--chip);border:2px solid transparent;border-radius:12px;padding:6px;display:flex;flex-direction:column;gap:4px}
+.pg[aria-selected=true]{border-color:var(--g2);background:color-mix(in srgb,var(--g2) 14%,var(--card))}
+.pg .th{height:120px;display:flex;align-items:center;justify-content:center;cursor:pointer}
+.pg .th img{max-width:100%;max-height:120px;box-shadow:0 1px 4px rgba(0,0,0,.25);background:#fff;transition:transform .2s}
+.pg .n{font-size:12px;color:var(--mut);display:flex;justify-content:space-between}
+.pg .ctl{display:grid;grid-template-columns:repeat(4,1fr);gap:2px}
+.pg .ctl button{border:0;background:var(--card);border-radius:8px;min-height:34px;font-size:15px;cursor:pointer;padding:0}
+.pg .ck{position:absolute;left:10px;top:10px;width:22px;height:22px;border-radius:50%;background:var(--g2);color:#fff;font-size:13px;display:none;align-items:center;justify-content:center}
+.pg[aria-selected=true] .ck{display:flex}
+.acts{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
+.acts .btn{text-align:left;display:flex;flex-direction:column;gap:2px;font-size:15px}
+.acts .btn span{font-weight:400;font-size:12px;color:var(--mut)}
+details.card summary{font-family:"Inter Tight",Inter,sans-serif;font-weight:700;font-size:17px;cursor:pointer;min-height:28px}
+</style>
+<section class="panel" id="p-pdf" hidden>
+  <label class="pick">
+    <input type="file" id="pdfIn" accept="application/pdf,.pdf,image/*,.heic" multiple>
+    <b>Vybrať PDF alebo obrázky</b><span>Spájaj, rozdeľuj, otáčaj, orezávaj, vyťahuj text a obrázky. Fotky sa stanú stranami PDF.</span>
+  </label>
+  <div id="pdfWork" hidden>
+    <div class="card">
+      <div class="row" style="justify-content:space-between;margin-bottom:10px">
+        <h3 style="margin:0" id="pdfTitle">Strany</h3>
+        <div class="row"><button class="chip" id="pdfAdd">+ Pridať</button><button class="chip" id="pdfAll">Vybrať všetko</button><button class="chip" id="pdfClr">Vymazať</button></div>
+      </div>
+      <div class="row" id="pdfSelBar" style="margin-bottom:10px" hidden>
+        <span class="mut" id="pdfSelN"></span>
+        <button class="chip" id="sRot">↻ Otočiť</button><button class="chip" id="sDup">Duplikovať</button><button class="chip" id="sDel">Odstrániť</button><button class="chip" id="sEdit">Upraviť</button>
+      </div>
+      <div class="pages" id="pdfPages"></div>
+      <p class="mut" style="margin:10px 0 0">Ťukni na stranu pre výber. Šípkami meníš poradie, ✎ otvorí úpravy (orez, výrez obrázka, text).</p>
+    </div>
+    <div class="card">
+      <h3>Čo spraviť</h3>
+      <label class="sw"><span>Iba vybrané strany</span><input type="checkbox" id="pdfOnlySel"></label>
+      <div class="acts" style="margin-top:6px">
+        <button class="btn pri" id="aSave">Uložiť PDF<span style="color:#e6f5c8">spojí strany v tomto poradí</span></button>
+        <button class="btn" id="aSplit">Rozdeliť<span>na samostatné PDF</span></button>
+        <button class="btn" id="aImg">PDF → obrázky<span>JPG alebo PNG</span></button>
+        <button class="btn" id="aZip">Zmenšiť PDF<span>na menšiu veľkosť</span></button>
+        <button class="btn" id="aText">Vytiahnuť text<span>skopírovať alebo uložiť</span></button>
+      </div>
+    </div>
+    <details class="card">
+      <summary>Nastavenia PDF</summary>
+      <div class="lbl">Rozdeliť podľa rozsahov (prázdne = každá strana zvlášť)</div>
+      <input type="text" id="pdfRanges" placeholder="napr. 1-3, 4-6, 7" style="width:100%">
+      <div class="lbl">Obrázky ako strany</div>
+      <div class="chips" id="pdfPage"><button class="chip" data-v="img" aria-pressed="true">Podľa obrázka</button><button class="chip" data-v="a4" aria-pressed="false">A4</button><button class="chip" data-v="letter" aria-pressed="false">Letter</button></div>
+      <div class="lbl">Okraj: <span class="val" id="pdfMarV">0 mm</span></div><input type="range" id="pdfMar" min="0" max="30" value="0">
+      <div class="lbl">PDF → obrázky</div>
+      <div class="chips"><span class="chips" id="pdfImgFmt"><button class="chip" data-v="jpg" aria-pressed="true">JPG</button><button class="chip" data-v="png" aria-pressed="false">PNG</button></span><span class="chips" id="pdfDpi"><button class="chip" data-v="96" aria-pressed="false">96 DPI</button><button class="chip" data-v="150" aria-pressed="true">150 DPI</button><button class="chip" data-v="300" aria-pressed="false">300 DPI</button></span></div>
+      <div class="lbl">Zmenšenie PDF</div>
+      <div class="chips" id="pdfCmp"><button class="chip" data-v="hi" aria-pressed="false">Mierne</button><button class="chip" data-v="mid" aria-pressed="true">Stredne</button><button class="chip" data-v="lo" aria-pressed="false">Silno</button><button class="chip" data-v="tgt" aria-pressed="false">Na veľkosť</button></div>
+      <div class="row" id="pdfTgtRow" hidden style="margin-top:8px"><span>Najviac</span><input type="number" id="pdfTgt" value="2" step="0.1" min="0.05" inputmode="decimal"><span>MB</span></div>
+      <p class="mut">Zmenšenie prevedie strany na obrázky – text potom nepôjde označiť.</p>
+      <label class="sw"><span>Pridať čísla strán</span><input type="checkbox" id="pdfNum"></label>
+    </details>
+  </div>
+</section>
+<details class="card" style="margin-top:18px">
+  <summary>Podporované formáty</summary>
+  <div class="lbl">Obrázky</div><p style="margin:0">Otvorí: JPG, PNG, HEIC/HEIF z iPhonu, WebP, AVIF, GIF, TIFF, BMP. Uloží: JPG, PNG, WebP, PDF.</p>
+  <div class="lbl">Video</div><p style="margin:0">Otvorí: MOV z iPhonu (H.264 aj HEVC), MP4, M4V, WebM, MKV, AVI, 3GP, MTS, WMV, MPG. Uloží: MP4 (H.264), WebM, GIF; rýchly strih ponechá pôvodný kodek v MP4.</p>
+  <div class="lbl">Zvuk</div><p style="margin:0">Otvorí: M4A z Diktafónu, MP3, WAV, AAC, FLAC, OGG, Opus, CAF, AIFF, AMR, WMA a zvuk z videa. Uloží: MP3, M4A (AAC), M4A bezstratovo (ALAC).</p>
+  <div class="lbl">PDF</div><p style="margin:0">Otvorí PDF a obrázky. Uloží PDF, JPG, PNG, TXT a ZIP pri viacerých súboroch.</p>
+  <p class="mut">MOV, HEIC, WAV ani FLAC sa uložiť nedajú – Claude ich zo stránky nepustí. Najbližšie náhrady: MP4, JPG, M4A (ALAC je bezstratový ako WAV/FLAC).</p>
+</details>
+</main>
+
+<!-- ============ EDITOR STRANY ============ -->
+<style>
+.ov{position:fixed;inset:0;z-index:50;background:rgba(6,14,12,.72);display:flex;align-items:flex-end;justify-content:center}
+.ov[hidden]{display:none}
+.sheet{background:var(--card);width:100%;max-width:760px;max-height:92vh;overflow:auto;border-radius:22px 22px 0 0;padding:16px max(3vw,14px) 26px}
+.sheet h2{font-size:22px;margin-bottom:10px}
+.ed{position:relative;touch-action:none;user-select:none;-webkit-user-select:none;margin:0 auto;width:fit-content;max-width:100%}
+.ed canvas{display:block;max-width:100%;max-height:58vh;box-shadow:0 2px 10px rgba(0,0,0,.3)}
+.ed .rect{position:absolute;border:2px solid var(--cor);box-shadow:0 0 0 9999px rgba(0,0,0,.45);pointer-events:none}
+.ed .tx{position:absolute;transform:translateY(-100%);white-space:pre;pointer-events:none;line-height:1;font-family:Helvetica,Arial,sans-serif}
+.prog{height:12px;border-radius:6px;background:var(--line);overflow:hidden;margin:14px 0 8px}
+.prog i{display:block;height:100%;width:0;background:var(--g2);transition:width .2s}
+.res{display:flex;flex-direction:column;gap:8px;margin:10px 0}
+.ri{display:flex;gap:10px;align-items:center;border:1px solid var(--line);border-radius:14px;padding:8px}
+.ri img,.ri video{width:64px;height:64px;object-fit:cover;border-radius:8px;background:var(--chip);flex:none}
+.ri .t{flex:1;font-size:14px;overflow:hidden}.ri .t b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.big-prev{width:100%;max-height:44vh;object-fit:contain;border-radius:12px;background:var(--chip)}
+.toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:#0f1a17;color:#fff;padding:10px 16px;border-radius:12px;z-index:80;font-size:14px;max-width:90vw}
+.toast[hidden]{display:none}
+</style>
+<div class="ov" id="edOv" hidden><div class="sheet">
+  <div class="row" style="justify-content:space-between"><h2 id="edTitle">Úprava strany</h2><button class="chip" id="edClose">Hotovo</button></div>
+  <div class="chips" id="edMode" style="margin-bottom:10px"><button class="chip" data-v="sel" aria-pressed="true">Označiť oblasť</button><button class="chip" data-v="text" aria-pressed="false">Pridať text</button></div>
+  <div class="ed" id="ed"><canvas id="edCv"></canvas><div class="rect" id="edRect" hidden></div><div id="edTexts"></div></div>
+  <p class="mut" id="edHint">Potiahni prstom cez stranu a označ oblasť.</p>
+  <div id="edSelActs" class="row">
+    <button class="btn pri" id="edCrop">Orezať stranu</button><button class="btn" id="edCropAll">Orezať vybrané</button>
+    <button class="btn" id="edCut">Výrez ako obrázok</button><button class="btn" id="edTxt">Text z oblasti</button><button class="btn" id="edUncrop">Zrušiť orez</button>
+  </div>
+  <div id="edTextActs" class="row" hidden>
+    <input type="text" id="edT" placeholder="Text na stranu" style="flex:1 1 180px">
+    <input type="number" id="edTs" value="18" min="6" max="200" aria-label="Veľkosť písma"><input type="color" id="edTc" value="#d0021b" style="width:48px;height:44px;border:0;background:none">
+    <button class="btn" id="edTclr">Zmazať texty</button>
+    <p class="mut" style="width:100%;margin:0">Napíš text a ťukni na miesto na strane, kam ho chceš dať.</p>
+  </div>
+</div></div>
+
+<div class="ov" id="runOv" hidden><div class="sheet">
+  <h2 id="runT">Spracúvam…</h2>
+  <div class="prog"><i id="runBar"></i></div>
+  <div class="row" style="justify-content:space-between"><span class="mut" id="runS"></span><button class="chip" id="runX">Zrušiť</button></div>
+</div></div>
+
+<div class="ov" id="resOv" hidden><div class="sheet">
+  <div class="row" style="justify-content:space-between"><h2 id="resT">Hotovo</h2><button class="chip" id="resClose">Zavrieť</button></div>
+  <div id="resPrev"></div>
+  <div class="res" id="resList"></div>
+  <div id="resActs" class="row"></div>
+  <p class="mut" id="resNote"></p>
+</div></div>
+
+<div class="ov" id="txtOv" hidden><div class="sheet">
+  <div class="row" style="justify-content:space-between"><h2>Text</h2><button class="chip" id="txtClose">Zavrieť</button></div>
+  <textarea id="txtA" style="width:100%;height:46vh"></textarea>
+  <div class="row" style="margin-top:8px"><button class="btn pri" id="txtCopy">Kopírovať</button><button class="btn" id="txtSave">Uložiť .txt</button></div>
+</div></div>
+<div class="toast" id="toast" hidden></div>
+
+<script src="lib/jszip.min.js"></script>
+<script src="lib/pdf-lib.min.js"></script>
+<script>
+{
+/* ---------- spoločné ---------- */
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmtB = (b) => b >= 1048576 ? (b/1048576).toFixed(b >= 104857600 ? 0 : 1).replace('.', ',') + ' MB' : Math.max(1, Math.round(b/1024)) + ' KB';
+const fmtT = (s) => { s = Math.max(0, s || 0); const m = Math.floor(s/60), r = s - m*60; return m + ':' + (r < 10 ? '0' : '') + r.toFixed(1).replace('.', ','); };
+const baseName = (n) => n.replace(/\.[^.]+$/, '').replace(/[^\p{L}\p{N} ._-]/gu, '').trim() || 'subor';
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+let toastT;
+function toast(msg) { const t = $('toast'); t.textContent = msg; t.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => t.hidden = true, 3200); }
+function chips(id, cb) {
+  const el = $(id);
+  el.addEventListener('click', (e) => {
+    const b = e.target.closest('.chip'); if (!b || b.disabled) return;
+    el.querySelectorAll('.chip').forEach((c) => c.setAttribute('aria-pressed', c === b));
+    cb && cb(b.dataset.v);
+  });
+  return () => el.querySelector('[aria-pressed=true]')?.dataset.v;
+}
+function setChip(id, v) { $(id).querySelectorAll('.chip').forEach((c) => c.setAttribute('aria-pressed', c.dataset.v === String(v))); }
+
+document.querySelector('.tabs').addEventListener('click', (e) => {
+  const b = e.target.closest('button'); if (!b) return;
+  document.querySelectorAll('.tabs button').forEach((x) => x.setAttribute('aria-selected', x === b));
+  document.querySelectorAll('.panel').forEach((p) => p.hidden = p.id !== 'p-' + b.dataset.tab);
+  try { localStorage.setItem('konv-tab', b.dataset.tab); } catch {}
+});
+try { const t = localStorage.getItem('konv-tab'); if (t) document.querySelector(`[data-tab=${t}]`)?.click(); } catch {}
+
+/* ---------- ukladanie ---------- */
+let dl = null;
+// offline režim pre samostatnú Safari appku
+if ('serviceWorker' in navigator && location.protocol === 'https:' && !/claude\.ai|claudeusercontent/.test(location.hostname)) { navigator.serviceWorker.register('sw.js').catch(() => {}); }
+(async () => { for (let i = 0; i < 50 && !window.claude; i++) await sleep(200); try { dl = window.claude ? await window.claude.use('downloads') : null; } catch { dl = null; } })();
+const standalone = () => !window.claude;
+async function saveFile(name, data) {
+  if (!dl) {
+    // samostatná Safari appka: ponuka Zdieľať (Uložiť do Fotiek / Súborov), inak stiahnutie
+    const blob = data instanceof Blob ? data : new Blob([data]);
+    const ext = (name.split('.').pop() || '').toLowerCase();
+    const types = { jpg: 'image/jpeg', png: 'image/png', webp: 'image/webp', gif: 'image/gif', mp4: 'video/mp4', webm: 'video/webm', mp3: 'audio/mpeg', m4a: 'audio/mp4', pdf: 'application/pdf', zip: 'application/zip', txt: 'text/plain' };
+    const file = new File([blob], name, { type: types[ext] || blob.type || 'application/octet-stream' });
+    try { if (navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file] }); return true; } }
+    catch (e) { if (e && e.name === 'AbortError') return false; }
+    try { const u = URL.createObjectURL(file); const a = document.createElement('a'); a.href = u; a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 60000); return true; }
+    catch { toast('Uloženie sa nepodarilo.'); return false; }
+  }
+  try { await dl.save({ filename: name, data }); return true; }
+  catch (e) {
+    const c = e && e.code;
+    if (c === 'declined') return false;
+    if (c === 'rate_limited') toast('Chvíľu počkaj a skús znova.');
+    else if (c === 'host_unavailable') toast('Táto appka nevie ukladať súbory – otvor ju v prehliadači.');
+    else toast('Uloženie sa nepodarilo (' + (c || 'chyba') + ').');
+    return false;
+  }
+}
+
+/* ---------- priebeh ---------- */
+let cancelFn = null;
+function run(title) { $('runT').textContent = title; $('runBar').style.width = '0'; $('runS').textContent = ''; $('runOv').hidden = false; }
+function prog(r, s) { $('runBar').style.width = Math.round(Math.min(1, Math.max(0, r)) * 100) + '%'; if (s != null) $('runS').textContent = s; }
+function done() { $('runOv').hidden = true; cancelFn = null; }
+$('runX').onclick = () => { if (cancelFn) cancelFn(); done(); toast('Zrušené'); };
+
+/* ---------- výsledok ---------- */
+let resItems = [], resUrls = [];
+function showResult(items, origSize, title) {
+  resUrls.forEach(URL.revokeObjectURL); resUrls = [];
+  resItems = items;
+  const total = items.reduce((a, i) => a + i.blob.size, 0);
+  const diff = origSize ? Math.round((1 - total / origSize) * 100) : null;
+  $('resT').textContent = title || 'Hotovo';
+  const u = (b) => { const x = URL.createObjectURL(b); resUrls.push(x); return x; };
+  const one = items.length === 1 ? items[0] : null;
+  let prev = '';
+  if (one) {
+    const k = one.kind, src = u(one.blob);
+    prev = k === 'img' ? `<img class="big-prev" src="${src}" alt="">` : k === 'vid' ? `<video class="big-prev" src="${src}" controls playsinline></video>` : k === 'aud' ? `<audio src="${src}" controls style="width:100%"></audio>` : '';
+  }
+  $('resPrev').innerHTML = prev;
+  $('resList').innerHTML = `<div class="est"><b>${fmtB(total)}</b><span>${items.length > 1 ? items.length + ' súborov' : esc(one.name)}${origSize ? ' · pôvodne ' + fmtB(origSize) + (diff > 0 ? ' · o ' + diff + ' % menej' : diff < 0 ? ' · o ' + (-diff) + ' % viac' : '') : ''}${one && one.note ? ' · ' + esc(one.note) : ''}</span></div>` +
+    (items.length > 1 ? items.map((it, i) => `<div class="ri">${it.kind === 'img' ? `<img src="${u(it.blob)}" alt="">` : ''}<div class="t"><b>${esc(it.name)}</b>${fmtB(it.blob.size)}${it.note ? ' · ' + esc(it.note) : ''}</div><button class="chip" data-i="${i}">Uložiť</button></div>`).join('') : '');
+  $('resActs').innerHTML = items.length > 1
+    ? `<button class="btn pri big" id="resZip">Uložiť všetko ako ZIP</button>`
+    : `<button class="btn pri big" id="resSave">Uložiť</button>`;
+  $('resNote').textContent = 'Na iPhone sa otvorí ponuka zdieľania – vyber Uložiť obrázok / video alebo Uložiť do Súborov.';
+  $('resOv').hidden = false;
+}
+$('resList').addEventListener('click', (e) => { const b = e.target.closest('[data-i]'); if (b) { const it = resItems[+b.dataset.i]; saveFile(it.name, it.blob); } });
+$('resActs').addEventListener('click', async (e) => {
+  if (e.target.id === 'resSave') saveFile(resItems[0].name, resItems[0].blob);
+  if (e.target.id === 'resZip') {
+    const z = new JSZip(); const used = {};
+    resItems.forEach((it) => { let n = it.name; while (used[n]) n = n.replace(/(\.[^.]+)$/, '-' + (used[it.name]++) + '$1'); used[n] = 1; z.file(n, it.blob); });
+    const blob = await z.generateAsync({ type: 'blob', compression: 'STORE' });
+    saveFile('konvertor.zip', blob);
+  }
+});
+$('resClose').onclick = () => { $('resOv').hidden = true; $('resPrev').innerHTML = ''; };
+
+/* =====================================================================
+   OBRÁZKY
+   ===================================================================== */
+const SIZES = [
+  { k: 'orig', n: 'Pôvodný' },
+  { k: 'ig1', n: 'Instagram', s: '1:1', w: 1080, h: 1080 },
+  { k: 'ig45', n: 'Instagram', s: '4:5', w: 1080, h: 1350 },
+  { k: 'story', n: 'Story / Reels', s: '9:16', w: 1080, h: 1920 },
+  { k: 'fb', n: 'Facebook príspevok', w: 1200, h: 630 },
+  { k: 'fbc', n: 'FB titulka', w: 851, h: 315 },
+  { k: 'yt', n: 'YouTube náhľad', w: 1280, h: 720 },
+  { k: 'hd', n: 'Full HD', w: 1920, h: 1080 },
+  { k: 'cust', n: 'Vlastný' },
+];
+const CANVAS_MAX = 16_000_000;
+let imgs = [], cur = 0;
+const I = { size: 'orig', orient: 'p', fit: 'crop', fmt: 'jpg', mode: 'q' };
+$('imgSizes').innerHTML = SIZES.map((s) => `<button class="chip" data-v="${s.k}" aria-pressed="${s.k === 'orig'}">${s.n}${s.s ? `<small>${s.s}</small>` : s.w ? `<small>${s.w}×${s.h}</small>` : ''}</button>`).join('');
+chips('imgSizes', (v) => { I.size = v; const p = SIZES.find((s) => s.k === v); if (p && p.w) { I.orient = p.h >= p.w ? 'p' : 'l'; setChip('imgOrient', I.orient); } imgs.forEach((m) => { m.ox = 0; m.oy = 0; m.zoom = 1; }); $('imgZoom').value = 100; imgUI(); });
+chips('imgOrient', (v) => { I.orient = v; imgUI(); });
+chips('imgFit', (v) => { I.fit = v; imgUI(); });
+chips('imgFmt', (v) => { I.fmt = v; imgUI(); });
+chips('imgMode', (v) => { I.mode = v; imgUI(); });
+
+// zisti podporu WebP kódovania
+(() => { const c = document.createElement('canvas'); c.width = c.height = 2; if (!c.toDataURL('image/webp').startsWith('data:image/webp')) { const b = $('imgFmt').querySelector('[data-v=webp]'); b.disabled = true; b.title = 'Tento prehliadač nevie ukladať WebP'; } })();
+
+$('imgIn').onchange = (e) => addImgs([...e.target.files]);
+$('imgAnyBtn').onclick = () => $('imgInAny').click();
+$('imgInAny').onchange = (e) => { addImgs([...e.target.files]); e.target.value = ''; };
+$('imgAdd').onclick = () => $('imgInAny').click();
+$('imgClr').onclick = () => { imgs.forEach((m) => URL.revokeObjectURL(m.url)); imgs = []; cur = 0; $('imgWork').hidden = true; $('imgPick').hidden = false; $('imgAnyRow').hidden = false; $('imgAnyHint').hidden = false; };
+async function loadImage(file) {
+  if (!file.size) throw new Error('Súbor je prázdny – fotka je asi len v iCloude. Otvor ju vo Fotkách, nech sa stiahne, a skús znova.');
+  const url = URL.createObjectURL(file);
+  const im = new Image(); im.decoding = 'async'; im.src = url;
+  try { await im.decode(); if (!im.naturalWidth) throw 0; return { file, url, im, w: im.naturalWidth, h: im.naturalHeight, rot: 0, flip: false, ox: 0, oy: 0, zoom: 1 }; }
+  catch {
+    // náhradné načítanie (iný dekodér)
+    try {
+      const bm = await createImageBitmap(file);
+      const k = Math.min(1, 300 / Math.max(bm.width, bm.height)); const c = document.createElement('canvas'); c.width = Math.max(1, Math.round(bm.width * k)); c.height = Math.max(1, Math.round(bm.height * k)); c.getContext('2d').drawImage(bm, 0, 0, c.width, c.height);
+      URL.revokeObjectURL(url); const turl = URL.createObjectURL(await toBlob(c, 'image/jpeg', 0.8));
+      return { file, url: turl, im: bm, w: bm.width, h: bm.height, rot: 0, flip: false, ox: 0, oy: 0, zoom: 1 };
+    } catch { URL.revokeObjectURL(url); throw new Error('Obrázok sa nedá otvoriť: ' + file.name + ' (' + (file.type || 'neznámy formát') + ', ' + fmtB(file.size) + ')'); }
+  }
+}
+async function addImgs(files) {
+  if (!files.length) return;
+  for (const f of files) { try { imgs.push(await loadImage(f)); } catch (e) { toast(e.message); } }
+  $('imgIn').value = '';
+  if (!imgs.length) return;
+  $('imgPick').hidden = true; $('imgAnyRow').hidden = true; $('imgAnyHint').hidden = true; $('imgWork').hidden = false;
+  renderFiles(); imgUI();
+}
+function renderFiles() {
+  $('imgFiles').innerHTML = imgs.map((m, i) => `<button class="fthumb" data-i="${i}" aria-current="${i === cur}"><img src="${m.url}" alt=""><i data-x="${i}" aria-label="Odstrániť">×</i></button>`).join('');
+  $('imgTitle').textContent = imgs.length > 1 ? `${imgs.length} obrázky · ${fmtB(imgs.reduce((a, m) => a + m.file.size, 0))}` : `${imgs[0].w}×${imgs[0].h} · ${fmtB(imgs[0].file.size)}`;
+}
+$('imgFiles').addEventListener('click', (e) => {
+  const x = e.target.closest('[data-x]');
+  if (x) { const i = +x.dataset.x; URL.revokeObjectURL(imgs[i].url); imgs.splice(i, 1); cur = Math.min(cur, imgs.length - 1);
+    if (!imgs.length) { $('imgWork').hidden = true; $('imgPick').hidden = false; $('imgAnyRow').hidden = false; $('imgAnyHint').hidden = false; return; } renderFiles(); imgUI(); return; }
+  const b = e.target.closest('[data-i]'); if (b) { cur = +b.dataset.i; $('imgZoom').value = Math.round(imgs[cur].zoom * 100); renderFiles(); imgUI(); }
+});
+$('rotL').onclick = () => { const m = imgs[cur]; m.rot = (m.rot + 270) % 360; imgUI(); };
+$('rotR').onclick = () => { const m = imgs[cur]; m.rot = (m.rot + 90) % 360; imgUI(); };
+$('flipH').onclick = () => { const m = imgs[cur]; m.flip = !m.flip; imgUI(); };
+$('imgZoom').oninput = (e) => { imgs[cur].zoom = e.target.value / 100; imgUI(); };
+['imgPct', 'cw', 'ch', 'imgQ', 'imgTgt', 'imgTgtU', 'imgBg'].forEach((id) => $(id).addEventListener('input', () => imgUI()));
+['imgTgtOn', 'imgSharp'].forEach((id) => $(id).addEventListener('change', () => imgUI()));
+
+function targetDims(m) {
+  const sw = m.rot % 180 ? m.h : m.w, sh = m.rot % 180 ? m.w : m.h;
+  let W, H;
+  if (I.size === 'orig') { const p = $('imgPct').value / 100; W = Math.round(sw * p); H = Math.round(sh * p); }
+  else if (I.size === 'cust') { W = Math.max(16, +$('cw').value || 16); H = Math.max(16, +$('ch').value || 16); }
+  else { const p = SIZES.find((s) => s.k === I.size); W = p.w; H = p.h; if ((I.orient === 'l') !== (W > H) && W !== H) [W, H] = [H, W]; }
+  const a = W * H; if (a > CANVAS_MAX) { const k = Math.sqrt(CANVAS_MAX / a); W = Math.floor(W * k); H = Math.floor(H * k); }
+  return { sw, sh, W: Math.max(1, W), H: Math.max(1, H) };
+}
+// nakreslí orientovaný zdroj v mierke sc
+function oriented(m, sc) {
+  const sw = m.rot % 180 ? m.h : m.w, sh = m.rot % 180 ? m.w : m.h;
+  let k = Math.min(sc, Math.sqrt(CANVAS_MAX / (sw * sh)));
+  const c = document.createElement('canvas'); c.width = Math.max(1, Math.round(sw * k)); c.height = Math.max(1, Math.round(sh * k));
+  const x = c.getContext('2d'); x.imageSmoothingQuality = 'high';
+  x.translate(c.width / 2, c.height / 2); x.rotate(m.rot * Math.PI / 180); if (m.flip) x.scale(-1, 1);
+  const dw = (m.rot % 180 ? c.height : c.width), dh = (m.rot % 180 ? c.width : c.height);
+  x.drawImage(m.im, -dw / 2, -dh / 2, dw, dh);
+  return { c, k };
+}
+function half(src) { const c = document.createElement('canvas'); c.width = Math.max(1, src.c.width >> 1); c.height = Math.max(1, src.c.height >> 1); const x = c.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(src.c, 0, 0, c.width, c.height); return { c, k: src.k * c.width / src.c.width }; }
+function unsharp(cv, amount) {
+  const x = cv.getContext('2d'), W = cv.width, H = cv.height; if (W * H > 12e6 || amount <= 0) return;
+  const d = x.getImageData(0, 0, W, H), s = d.data, o = new Uint8ClampedArray(s);
+  const r = W * 4;
+  for (let y = 1; y < H - 1; y++) for (let xx = 1; xx < W - 1; xx++) {
+    const i = y * r + xx * 4;
+    for (let c = 0; c < 3; c++) {
+      const j = i + c;
+      const bl = (o[j] * 4 + (o[j - 4] + o[j + 4] + o[j - r] + o[j + r]) * 2 + o[j - r - 4] + o[j - r + 4] + o[j + r - 4] + o[j + r + 4]) / 16;
+      s[j] = o[j] + amount * (o[j] - bl);
+    }
+  }
+  x.putImageData(d, 0, 0);
+}
+// vyrenderuje výstup; scaleMul zmenšuje výsledok (pre cieľovú veľkosť)
+function getPv(m) {
+  const key = m.rot + '/' + m.flip;
+  if (!m.pv || m.pvKey !== key) { m.pv = oriented(m, Math.min(1, 1400 / Math.max(m.w, m.h))); m.pvKey = key; }
+  return m.pv;
+}
+function renderImg(m, scaleMul = 1, preview = false) {
+  let { sw, sh, W, H } = targetDims(m);
+  W = Math.max(1, Math.round(W * scaleMul)); H = Math.max(1, Math.round(H * scaleMul));
+  const fixedBox = I.size !== 'orig';
+  let s, dx, dy;
+  if (!fixedBox) { s = W / sw; dx = 0; dy = 0; }
+  else if (I.fit === 'crop') {
+    s = Math.max(W / sw, H / sh) * m.zoom;
+    const ex = sw * s - W, ey = sh * s - H; dx = -ex * (m.ox + 1) / 2; dy = -ey * (m.oy + 1) / 2;
+  } else { s = Math.min(W / sw, H / sh); dx = (W - sw * s) / 2; dy = (H - sh * s) / 2; }
+  // postupné zmenšovanie pre kvalitu
+  const sharp = !preview && $('imgSharp').checked;
+  let src = preview ? getPv(m) : oriented(m, sharp ? Math.max(s, Math.min(1, s * 8)) : s);
+  if (sharp) while (src.k / 2 >= s && src.c.width > 2) src = half(src);
+  const out = document.createElement('canvas'); out.width = W; out.height = H;
+  const x = out.getContext('2d'); x.imageSmoothingQuality = 'high';
+  if (I.fmt === 'jpg' || (fixedBox && I.fit === 'fit')) { x.fillStyle = (fixedBox && I.fit === 'fit') ? $('imgBg').value : '#ffffff'; x.fillRect(0, 0, W, H); }
+  const r = s / src.k;
+  x.drawImage(src.c, dx, dy, src.c.width * r, src.c.height * r);
+  if (sharp) unsharp(out, s > 1.05 ? Math.min(1.1, 0.45 + (s - 1) * 0.35) : s < 0.95 ? 0.35 : 0);
+  return out;
+}
+const mime = { jpg: 'image/jpeg', png: 'image/png', webp: 'image/webp' };
+const toBlob = (c, t, q) => new Promise((r) => c.toBlob(r, t, q));
+async function encodeImg(m) {
+  if (I.fmt === 'pdf') {
+    const r = await encodeRaw(m, 'image/jpeg', true);
+    const doc = await PDFLib.PDFDocument.create(); const im = await doc.embedJpg(new Uint8Array(await r.blob.arrayBuffer()));
+    const pg = doc.addPage([r.W * 0.75, r.H * 0.75]); pg.drawImage(im, { x: 0, y: 0, width: r.W * 0.75, height: r.H * 0.75 });
+    return { ...r, blob: new Blob([await doc.save()], { type: 'application/pdf' }) };
+  }
+  return encodeRaw(m, mime[I.fmt], false);
+}
+async function encodeRaw(m, type, forPdf) {
+  const isPng = type === 'image/png';
+  const qq = $('imgQ').value / 100;
+  if (!$('imgTgtOn').checked) { const c = renderImg(m); return { blob: await toBlob(c, type, qq), W: c.width, H: c.height, q: isPng ? null : +$('imgQ').value }; }
+  const tgt = (+$('imgTgt').value || 1) * (+$('imgTgtU').value) * (forPdf ? 0.985 : 1) - (forPdf ? 1500 : 0);
+  if (isPng || I.mode === 'res') {
+    // kvalita ostane, hľadá sa najväčšie rozlíšenie, ktoré sa zmestí
+    const full = renderImg(m); const b0 = await toBlob(full, type, qq);
+    if (b0.size <= tgt) return { blob: b0, W: full.width, H: full.height, q: isPng ? null : +$('imgQ').value };
+    let lo = 0.02, hi = 1, best = null;
+    let guess = Math.min(0.98, Math.sqrt(tgt / b0.size));
+    for (let i = 0; i < 9; i++) {
+      const mul = i === 0 ? guess : (lo + hi) / 2; const c = renderImg(m, mul); const b = await toBlob(c, type, qq);
+      if (b.size <= tgt) { best = { blob: b, W: c.width, H: c.height, q: isPng ? null : +$('imgQ').value, shrunk: true }; lo = mul; } else hi = mul;
+      if (best && hi - lo < 0.01) break;
+    }
+    if (best) return best;
+    const c = renderImg(m, lo); return { blob: await toBlob(c, type, qq), W: c.width, H: c.height, q: isPng ? null : +$('imgQ').value, shrunk: true };
+  }
+  let mul = 1, best = null;
+  for (let round = 0; round < 6; round++) {
+    const c = renderImg(m, mul);
+    let lo = 0.05, hi = 0.97, okB = null, okQ = 0;
+    const top = await toBlob(c, type, hi);
+    if (top.size <= tgt) return { blob: top, W: c.width, H: c.height, q: 97, shrunk: mul < 1 };
+    for (let i = 0; i < 7; i++) {
+      const q = (lo + hi) / 2, b = await toBlob(c, type, q);
+      if (b.size <= tgt) { okB = b; okQ = q; lo = q; } else hi = q;
+    }
+    if (okB && (okQ >= 0.45 || c.width < 64)) return { blob: okB, W: c.width, H: c.height, q: Math.round(okQ * 100), shrunk: mul < 1 };
+    if (okB) best = { blob: okB, W: c.width, H: c.height, q: Math.round(okQ * 100), shrunk: mul < 1 };
+    const at45 = await toBlob(c, type, 0.45);
+    mul *= Math.sqrt(tgt / at45.size) * 0.97;
+    if (best && round >= 2) return best;
+  }
+  return best || { blob: await toBlob(renderImg(m, mul), type, 0.4), W: 0, H: 0, q: 40 };
+}
+
+let estTimer, estSeq = 0;
+function imgUI() {
+  if (!imgs.length) return;
+  const m = imgs[cur];
+  $('imgPctRow').hidden = I.size !== 'orig';
+  $('imgCustomRow').hidden = I.size !== 'cust';
+  $('imgOrientRow').hidden = I.size === 'orig' || I.size === 'cust' || I.size === 'ig1';
+  const box = I.size !== 'orig';
+  $('imgFitRow').hidden = !box; $('bgRow').hidden = I.fit !== 'fit';
+  $('imgZoom').hidden = $('zoomLbl').hidden = !(box && I.fit === 'crop');
+  $('imgHint').hidden = !(box && I.fit === 'crop');
+  $('imgTgtRow').hidden = !$('imgTgtOn').checked; $('imgModeRow').hidden = !$('imgTgtOn').checked || I.fmt === 'png';
+  $('imgQRow').hidden = I.fmt === 'png' || ($('imgTgtOn').checked && I.mode === 'q');
+  $('imgPctV').textContent = $('imgPct').value + ' %'; $('imgQV').textContent = $('imgQ').value + ' %';
+  // náhľad (zmenšený)
+  const { W, H } = targetDims(m);
+  const pv = Math.min(1, 900 / Math.max(W, H));
+  const cv = $('imgCv'); const full = renderPreview(m, pv);
+  cv.width = full.width; cv.height = full.height; cv.getContext('2d').drawImage(full, 0, 0);
+  $('imgEst').querySelector('b').textContent = '…';
+  clearTimeout(estTimer); const seq = ++estSeq;
+  estTimer = setTimeout(async () => {
+    const r = await encodeImg(m); if (seq !== estSeq) return;
+    const e = $('imgEst'); const tgt = $('imgTgtOn').checked ? (+$('imgTgt').value) * (+$('imgTgtU').value) : 0;
+    e.classList.toggle('warn', !!tgt && r.blob.size > tgt);
+    e.innerHTML = `<b>${fmtB(r.blob.size)}</b><span>${r.W}×${r.H} px${r.q ? ' · kvalita ' + r.q + ' %' : ''}${r.shrunk ? ' · rozlíšenie zmenšené kvôli veľkosti' : ''}${I.fmt === 'pdf' ? ' · PDF' : ''} · pôvodne ${fmtB(m.file.size)}${imgs.length > 1 ? ' · pre tento obrázok' : ''}</span>`;
+  }, 350);
+}
+function renderPreview(m, pv) { return renderImg(m, pv, true); }
+// posúvanie výrezu prstom
+{
+  let drag = null; const cv = $('imgCv');
+  cv.addEventListener('pointerdown', (e) => { if (I.size === 'orig' || I.fit !== 'crop') return; drag = { x: e.clientX, y: e.clientY, ox: imgs[cur].ox, oy: imgs[cur].oy }; cv.setPointerCapture(e.pointerId); });
+  cv.addEventListener('pointermove', (e) => {
+    if (!drag) return; const m = imgs[cur]; const { sw, sh, W, H } = targetDims(m);
+    const s = Math.max(W / sw, H / sh) * m.zoom; const rect = cv.getBoundingClientRect(); const k = W / rect.width;
+    const ex = sw * s - W, ey = sh * s - H;
+    m.ox = ex > 1 ? Math.max(-1, Math.min(1, drag.ox - 2 * (e.clientX - drag.x) * k / ex)) : 0;
+    m.oy = ey > 1 ? Math.max(-1, Math.min(1, drag.oy - 2 * (e.clientY - drag.y) * k / ey)) : 0;
+    imgUI();
+  });
+  const end = () => drag = null; cv.addEventListener('pointerup', end); cv.addEventListener('pointercancel', end);
+}
+$('imgGo').onclick = async () => {
+  run('Konvertujem obrázky…'); let stop = false; cancelFn = () => stop = true;
+  const out = []; const ext = I.fmt;
+  for (let i = 0; i < imgs.length; i++) {
+    if (stop) return;
+    prog(i / imgs.length, `${i + 1} / ${imgs.length}`); await sleep(30);
+    try { const r = await encodeImg(imgs[i]); out.push({ name: baseName(imgs[i].file.name) + '.' + ext, blob: r.blob, kind: ext === 'pdf' ? 'pdf' : 'img', note: `${r.W}×${r.H}` }); }
+    catch (e) { toast('Chyba pri ' + imgs[i].file.name); }
+  }
+  done(); if (out.length) showResult(out, imgs.reduce((a, m) => a + m.file.size, 0));
+};
+
+/* =====================================================================
+   FFMPEG (video + zvuk)
+   ===================================================================== */
+let ffMod = null, ffW = null, ffSeq = 0, ffP = {}, ffLog = [], ffOnLog = null, ffReady = null;
+// konvertor (31 MB) sa po prvom stiahnutí uloží v telefóne – ďalej sa číta z pamäte zariadenia
+const CORE_KEY = 'ffmpeg-core-0.12.10';
+function idb() { return new Promise((res, rej) => { const r = indexedDB.open('konvertor', 1); r.onupgradeneeded = () => r.result.createObjectStore('f'); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); }); }
+async function idbGet(k) { try { const d = await idb(); return await new Promise((res) => { const q = d.transaction('f').objectStore('f').get(k); q.onsuccess = () => res(q.result || null); q.onerror = () => res(null); }); } catch { return null; } }
+async function idbPut(k, v) { try { const d = await idb(); await new Promise((res) => { const t = d.transaction('f', 'readwrite'); t.objectStore('f').put(v, k); t.oncomplete = t.onerror = t.onabort = () => res(); }); } catch {} }
+let ffModP = null;
+function ffLoadModule(silent) {
+  if (ffMod) return Promise.resolve(ffMod);
+  if (ffModP) { if (!silent) { run('Pripravujem konvertor…'); prog(0.95, 'Chvíľku…'); } return ffModP; }
+  ffModP = (async () => {
+    let bytes = await idbGet(CORE_KEY);
+    if (bytes && bytes.byteLength < 1e6) bytes = null;
+    if (!bytes) {
+      if (silent) { ffModP = null; return null; }
+      run('Sťahujem konvertor (iba prvýkrát, potom ostane v telefóne)…');
+      const total = 32232419; const parts = []; let got = 0;
+      for (const n of ['ff/core-1.wasm', 'ff/core-2.wasm']) {
+        const res = await fetch(n);
+        if (!res.ok) throw new Error('Konvertor sa nepodarilo načítať');
+        const rd = res.body.getReader();
+        for (;;) { const { done: d, value } = await rd.read(); if (d) break; parts.push(value); got += value.length; prog(got / total * 0.9, `${fmtB(got)} z ${fmtB(total)}`); }
+      }
+      bytes = await new Blob(parts).arrayBuffer();
+      try { navigator.storage && navigator.storage.persist && navigator.storage.persist(); } catch {}
+      idbPut(CORE_KEY, bytes);
+    } else if (!silent) { run('Pripravujem konvertor…'); }
+    if (!silent) prog(0.95, 'Pripravujem…');
+    ffMod = await WebAssembly.compile(bytes);
+    return ffMod;
+  })();
+  ffModP.catch(() => { ffModP = null; });
+  return ffModP;
+}
+// keď otvoríš Video alebo Zvuk, konvertor sa potichu pripraví vopred
+document.querySelector('.tabs').addEventListener('click', (e) => { const t = e.target.closest('button')?.dataset.tab; if (t === 'vid' || t === 'aud') setTimeout(() => { ffLoadModule(true).then((m) => { if (m && !ffReady) ffStartSilent(); }).catch(() => {}); }, 300); });
+function ffCall(cmd, a, transfer) { return new Promise((res, rej) => { const id = ++ffSeq; ffP[id] = { res, rej }; ffW.postMessage({ id, cmd, a }, transfer || []); }); }
+function ffStartSilent() { if (ffReady) return; ffReady = ffBoot(true); ffReady.catch(() => { ffReady = null; }); }
+async function ffBoot(silent) {
+    await ffLoadModule(silent);
+    ffW = new Worker('ff/worker.js', { type: 'module' });
+    ffW.onmessage = (e) => { const d = e.data; if (d.t === 'log') { ffLog.push(d.msg); if (ffLog.length > 400) ffLog.splice(0, 200); ffOnLog && ffOnLog(d.msg); return; } const p = ffP[d.id]; delete ffP[d.id]; d.ok ? p.res(d.r) : p.rej(new Error(d.err)); };
+    try { await ffCall('load', { mod: ffMod }); } catch { await ffCall('load', {}); }
+    if (!silent) done();
+}
+function ffStart() {
+  if (ffReady) return ffReady;
+  ffReady = ffBoot(false);
+  ffReady.catch(() => { ffReady = null; done(); toast('Konvertor sa nepodarilo spustiť.'); });
+  return ffReady;
+}
+function ffKill() { if (ffW) ffW.terminate(); ffW = null; ffReady = null; mounted = null; mountedFile = null; Object.values(ffP).forEach((p) => p.rej(new Error('zrušené'))); ffP = {}; }
+let mounted = null, mountedFile = null;
+async function ensureMount(file) { if (mountedFile !== file || !mounted) await ffMount(file); return mounted; }
+async function ffMount(file) {
+  await ffStart();
+  const ext = (file.name.match(/\.([a-z0-9]+)$/i) || [, 'bin'])[1].toLowerCase();
+  const f = new File([file], 'vstup.' + ext, { type: file.type });
+  mounted = await ffCall('mount', { file: f, name: 'vstup.' + ext }); mountedFile = file;
+  return mounted;
+}
+async function ffProbe(file) {
+  const path = await ffMount(file); ffLog = [];
+  await ffCall('exec', { args: ['-hide_banner', '-i', path] }).catch(() => {});
+  const L = ffLog.join('\n');
+  const v = L.match(/Video: (\w+)[^\n]*?(\d{2,5})x(\d{2,5})[^\n]*?([\d.]+) fps/);
+  const a = L.match(/Audio: (\w+)[^\n]*?(\d+) Hz[^\n]*?(?:(\d+) kb\/s)?/);
+  const d = L.match(/Duration: (\d+):(\d+):([\d.]+)/);
+  const br = L.match(/bitrate: (\d+) kb\/s/);
+  return { w: v ? +v[2] : 0, h: v ? +v[3] : 0, vcodec: v && v[1], fps: v ? +v[4] : 0, acodec: a && a[1], abr: a && a[3] ? +a[3] : 0, dur: d ? (+d[1]) * 3600 + (+d[2]) * 60 + (+d[3]) : 0, br: br ? +br[1] : 0, hdr: /arib-std-b67|smpte2084|bt2020/.test(L) };
+}
+async function ffRun(args, outPath, outDur, title) {
+  run(title); prog(0, 'Spúšťam…');
+  await ffStart(); run(title);
+  let killed = false; cancelFn = () => { killed = true; ffKill(); };
+  const t0 = performance.now();
+  ffOnLog = (msg) => {
+    const m = msg.match(/time=(\d+):(\d+):([\d.]+)/); if (!m) return;
+    const t = (+m[1]) * 3600 + (+m[2]) * 60 + (+m[3]); const r = outDur ? t / outDur : 0;
+    const el = (performance.now() - t0) / 1000; const left = r > 0.03 ? el / r - el : 0;
+    prog(r, `${Math.round(r * 100)} %${left > 1 ? ' · zostáva asi ' + (left > 90 ? Math.round(left / 60) + ' min' : Math.round(left) + ' s') : ''}`);
+  };
+  try {
+    const ret = await ffCall('exec', { args });
+    ffOnLog = null;
+    if (ret !== 0) { const err = ffLog.slice(-6).join(' '); throw new Error('Konverzia zlyhala. ' + (/memory|Cannot allocate|OOM/i.test(err) ? 'Súbor je na telefón príliš veľký – skús menší rozmer alebo kratší úsek.' : '')); }
+    const data = await ffCall('read', { path: outPath });
+    return data;
+  } finally { ffOnLog = null; if (!killed) done(); }
+}
+
+/* --- strih (spoločný komponent) --- */
+function trimUI(cardId, media, onChange) {
+  const c = $(cardId);
+  c.innerHTML = `<h3>Strih dĺžky</h3><div class="tl"><span>Od <b class="val" data-s>0:00</b></span><span>Dĺžka <b class="val" data-l>0:00</b></span><span>Do <b class="val" data-e>0:00</b></span></div>
+    <div class="trim"><div class="bar"><div class="sel"></div></div><input type="range" min="0" max="1000" value="0" data-a aria-label="Začiatok"><input type="range" min="0" max="1000" value="1000" data-b aria-label="Koniec"></div>
+    <div class="row" style="margin-top:6px"><button class="chip" data-ss>Začiatok = prehrávač</button><button class="chip" data-se>Koniec = prehrávač</button><button class="chip" data-r>Celé</button></div>`;
+  const A = c.querySelector('[data-a]'), B = c.querySelector('[data-b]'), sel = c.querySelector('.sel');
+  const st = { dur: 0, s: 0, e: 0 };
+  const upd = (src) => {
+    let a = +A.value, b = +B.value; if (a > b - 5) { if (src === A) A.value = a = b - 5; else B.value = b = a + 5; }
+    st.s = a / 1000 * st.dur; st.e = b / 1000 * st.dur;
+    sel.style.left = a / 10 + '%'; sel.style.right = (100 - b / 10) + '%';
+    c.querySelector('[data-s]').textContent = fmtT(st.s); c.querySelector('[data-e]').textContent = fmtT(st.e); c.querySelector('[data-l]').textContent = fmtT(st.e - st.s);
+    onChange();
+  };
+  A.oninput = () => { upd(A); media.currentTime = st.s; }; B.oninput = () => { upd(B); media.currentTime = st.e; };
+  c.querySelector('[data-ss]').onclick = () => { A.value = Math.round(media.currentTime / st.dur * 1000); upd(A); };
+  c.querySelector('[data-se]').onclick = () => { B.value = Math.round(media.currentTime / st.dur * 1000); upd(B); };
+  c.querySelector('[data-r]').onclick = () => { A.value = 0; B.value = 1000; upd(); };
+  st.set = (d) => { st.dur = d || 0; A.value = 0; B.value = 1000; A.step = B.step = 1; upd(); };
+  st.full = () => st.s < 0.05 && st.e > st.dur - 0.05;
+  return st;
+}
+
+/* =====================================================================
+   VIDEO
+   ===================================================================== */
+const VSIZES = [
+  { k: 'orig', n: 'Pôvodný' }, { k: '1080', n: '1080p' }, { k: '720', n: '720p' }, { k: '480', n: '480p' },
+  { k: 'sq', n: 'Instagram', s: '1:1', w: 1080, h: 1080 }, { k: '45', n: 'Instagram', s: '4:5', w: 1080, h: 1350 },
+  { k: '916', n: 'Reels / TikTok', s: '9:16', w: 1080, h: 1920 }, { k: '169', n: 'YouTube', s: '16:9', w: 1920, h: 1080 },
+];
+const CRF = [16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 30, 32, 34, 36];
+const QN = (i) => i <= 3 ? 'výborná' : i <= 7 ? 'vysoká' : i <= 10 ? 'dobrá' : i <= 13 ? 'úsporná' : 'malý súbor';
+let V = { file: null, w: 0, h: 0, dur: 0, info: null, size: 'orig', fit: 'crop', fmt: 'mp4' };
+$('vidSizes').innerHTML = VSIZES.map((s) => `<button class="chip" data-v="${s.k}" aria-pressed="${s.k === 'orig'}">${s.n}${s.s ? `<small>${s.s}</small>` : ''}</button>`).join('');
+chips('vidSizes', (v) => { V.size = v; vidUI(); });
+chips('vidFit', (v) => { V.fit = v; vidUI(); });
+chips('vidFmt', (v) => { V.fmt = v; if (v === 'gif') { setChip('vidFps', 10); if (V.size === 'orig') { V.size = '480'; setChip('vidSizes', '480'); } } vidUI(); });
+const vFps = chips('vidFps', () => vidUI()), vSpd = chips('vidSpd', () => vidUI());
+let hwOK = !!window.VideoEncoder; V.eng = hwOK ? 'hw' : 'ff';
+try { const e = localStorage.getItem('konv-eng'); if (e && hwOK) V.eng = e; } catch {}
+chips('vidEng', (v) => { V.eng = v; try { localStorage.setItem('konv-eng', v); } catch {} vidUI(); });
+setChip('vidEng', V.eng);
+if (!hwOK) { $('vidEng').querySelector('[data-v=hw]').disabled = true; $('vidEngNote').textContent = 'Tento prehliadač nevie kódovať čipom – používa sa klasické spracovanie.'; }
+let MB = null;
+async function getMB() { if (!MB) MB = await import(new URL('lib/mediabunny.min.js', location.href).href); return MB; }
+// rýchle zistenie údajov o videu bez načítania veľkého konvertora
+async function mbProbe(file) {
+  const M = await getMB();
+  const input = new M.Input({ source: new M.BlobSource(file), formats: M.ALL_FORMATS });
+  const vt = await input.getPrimaryVideoTrack(); if (!vt) throw new Error('bez videa');
+  const at = await input.getPrimaryAudioTrack();
+  const vs = await vt.computePacketStats(120).catch(() => null);
+  const as = at ? await at.computePacketStats(200).catch(() => null) : null;
+  const dur = await input.computeDuration();
+  return { w: vt.displayWidth, h: vt.displayHeight, vcodec: vt.codec, fps: vs ? vs.averagePacketRate : 30, acodec: at ? at.codec : null, abr: as ? Math.round(as.averageBitrate / 1000) : 0, dur, canDecode: await vt.canDecode(), mb: true };
+}
+['vidQ', 'vidTgt'].forEach((id) => $(id).addEventListener('input', () => vidUI()));
+['vidCopy', 'vidTgtOn', 'vidMute'].forEach((id) => $(id).addEventListener('change', () => vidUI()));
+$('vidNew').onclick = () => $('vidIn').click();
+$('vidClr').onclick = () => { vEl.pause(); URL.revokeObjectURL(vEl.src); vEl.removeAttribute('src'); vEl.load(); V.file = null; V.info = null; V.w = V.h = V.dur = 0; $('vidWork').hidden = true; };
+$('vidToAud').onclick = () => { if (!V.file) return; document.querySelector('[data-tab=aud]').click(); loadAud(V.file); };
+const vEl = $('vidEl'); const vTrim = trimUI('vidTrimCard', vEl, () => vidUI());
+$('vidIn').onchange = async (e) => {
+  const f = e.target.files[0]; if (!f) return; e.target.value = '';
+  if (vEl.src) URL.revokeObjectURL(vEl.src); V.file = f; V.info = null; V.w = V.h = V.dur = 0; $('vidInfo').innerHTML = ''; vEl.src = URL.createObjectURL(f);
+  $('vidWork').hidden = false;
+  vEl.onloadedmetadata = () => { V.w = vEl.videoWidth; V.h = vEl.videoHeight; V.dur = vEl.duration; vTrim.set(V.dur); vidInfo(); };
+  vEl.onerror = () => { vidInfo(); };
+  try { V.info = null; if (V.eng === 'hw') { try { V.info = await mbProbe(f); if (!V.info.canDecode) { V.info = null; } } catch { V.info = null; } }
+    if (!V.info) V.info = await ffProbe(f); if (!V.w && V.info.w) { V.w = V.info.w; V.h = V.info.h; } if (!V.dur && V.info.dur) { V.dur = V.info.dur; vTrim.set(V.dur); } vidInfo(); vidUI(); }
+  catch (err) { done(); toast(err.message); }
+};
+function vidInfo() {
+  const i = V.info || {};
+  $('vidInfo').innerHTML = `<span><b>${V.w ? V.w + '×' + V.h : '…'}</b> px</span><span><b>${fmtT(V.dur)}</b></span><span><b>${fmtB(V.file.size)}</b></span>${i.fps ? `<span><b>${Math.round(i.fps)}</b> fps</span>` : ''}${i.vcodec ? `<span>${esc(i.vcodec.toUpperCase())}${i.acodec ? ' + ' + esc(i.acodec.toUpperCase()) : ' · bez zvuku'}</span>` : ''}${i.hdr ? '<span>HDR</span>' : ''}`;
+}
+function vidPlan() {
+  const outDur = Math.max(0.1, vTrim.e - vTrim.s);
+  const sw = V.w || 1920, sh = V.h || 1080; let W = sw, H = sh, box = false;
+  const p = VSIZES.find((s) => s.k === V.size);
+  if (p.w) { W = p.w; H = p.h; box = true; }
+  else if (p.k !== 'orig') { const t = +p.k, sh0 = Math.min(sw, sh); const k = Math.min(1, t / sh0); W = sw * k; H = sh * k; }
+  const fpsSel = +vFps(); const srcFps = (V.info && V.info.fps) || 30; let fps = fpsSel ? Math.min(fpsSel, srcFps) : srcFps;
+  const gif = V.fmt === 'gif', webm = V.fmt === 'webm'; const audio = !$('vidMute').checked && !gif && !(V.info && !V.info.acodec);
+  const abr = audio ? (V.eng === 'hw' && V.info && V.info.abr ? V.info.abr : 128) : 0;
+  let crf = CRF[+$('vidQ').value], vbr = 0, auto = '';
+  if ($('vidTgtOn').checked && !gif) {
+    const bits = (+$('vidTgt').value || 1) * 8388608 * 0.96;
+    vbr = Math.max(60, Math.floor(bits / outDur / 1000 - abr));
+    // inteligentne: ak je na rozlíšenie málo dát, zmenši rozmer
+    if (!box) {
+      const short = Math.min(sw, sh), want = p.k === 'orig' ? short : Math.min(+p.k, short);
+      const steps = [want, 1080, 720, 540, 480, 360, 240].filter((v, j, a) => v <= want && a.indexOf(v) === j);
+      let t = steps[steps.length - 1];
+      for (const st of steps) { const k = st / short; if (vbr * 1000 / (sw * k * sh * k * fps) >= 0.045) { t = st; break; } }
+      W = sw * t / short; H = sh * t / short;
+      if (t < want - 1) auto = 'rozmer automaticky znížený na ' + Math.round(t) + 'p';
+    }
+  }
+  W = Math.round(W / 2) * 2; H = Math.round(H / 2) * 2;
+  const hw = V.eng === 'hw' && !gif && !webm && !$('vidCopy').checked;
+  if (hw && !vbr) { const bpp = 0.075 * Math.pow(2, (23 - crf) / 6) * 1.35; vbr = Math.max(200, Math.round(W * H * fps * bpp / 1000)); }
+  if (webm && !vbr) { const bpp = 0.075 * Math.pow(2, (23 - crf) / 6) * 1.3; vbr = Math.max(150, Math.round(W * H * fps * bpp / 1000)); }
+  return { outDur, W, H, box, fps, fpsSel, abr, audio, crf, vbr, gif, webm, hw, auto, speed: vSpd() };
+}
+function vidEstimate(pl) {
+  if ($('vidCopy').checked) return V.file.size * (pl.outDur / (V.dur || pl.outDur));
+  if (pl.vbr) return (pl.vbr + pl.abr) * 1000 / 8 * pl.outDur;
+  if (pl.gif) return pl.W * pl.H * pl.fps * pl.outDur * 0.09;
+  const pf = { ultrafast: 1.7, veryfast: 1.12, medium: 1 }[pl.speed];
+  const bpp = 0.075 * Math.pow(2, (23 - pl.crf) / 6) * pf;
+  return (pl.W * pl.H * pl.fps * bpp + pl.abr * 1000) / 8 * pl.outDur;
+}
+let vExact = null;
+function vidUI() {
+  if (!V.file) return;
+  const copy = $('vidCopy').checked; $('vidOpts').hidden = copy;
+  $('vidFitRow').hidden = !VSIZES.find((s) => s.k === V.size).w;
+  $('vidTgtRow').hidden = !$('vidTgtOn').checked; $('vidQRow').hidden = $('vidTgtOn').checked || V.fmt === 'gif';
+  $('vidTgtOn').closest('.sw').hidden = V.fmt === 'gif';
+  $('vidQV').textContent = QN(+$('vidQ').value);
+  const hwNow = V.eng === 'hw' && V.fmt === 'mp4' && !copy;
+  $('vidProbe').hidden = copy || hwNow || ($('vidTgtOn').checked && V.fmt !== 'gif');
+  $('vidSpd').hidden = $('vidSpdL').hidden = hwNow;
+  $('vidEngCard').hidden = copy;
+  vExact = null;
+  const pl = vidPlan(); const est = vidEstimate(pl);
+  $('vidEst').classList.toggle('warn', !!pl.vbr && pl.vbr < 150);
+  $('vidEst').innerHTML = `<b>${copy || (pl.vbr && !pl.hw) ? '' : '≈ '}${fmtB(est)}</b><span>${copy ? 'pôvodná kvalita · ' + fmtT(pl.outDur) : `${pl.W}×${pl.H} · ${Math.round(pl.fps)} fps · ${fmtT(pl.outDur)}${pl.vbr ? ' · ' + pl.vbr + ' kb/s' : ''}${pl.auto ? ' · ' + pl.auto : ''}${pl.vbr && pl.vbr < 150 ? ' · veľmi nízka kvalita, skráť úsek alebo zvýš limit' : ''}${!pl.vbr ? ' · ťukni Presný odhad' : ''}${pl.hw ? ' · čip telefónu' : ''}`}</span>`;
+}
+function vidArgs(pl, inPath, out, sampleAt) {
+  const a = ['-hide_banner', '-y'];
+  const ss = sampleAt != null ? sampleAt : vTrim.s, len = sampleAt != null ? Math.min(3, pl.outDur) : pl.outDur;
+  if (ss > 0) a.push('-ss', ss.toFixed(3));
+  a.push('-i', inPath, '-t', len.toFixed(3));
+  if ($('vidCopy').checked) {
+    a.push('-map', '0:v:0?', '-map', '0:a:0?', '-c', 'copy', '-avoid_negative_ts', 'make_zero');
+    if (V.info && /hevc|h265/.test(V.info.vcodec || '')) a.push('-tag:v', 'hvc1');
+    a.push('-movflags', '+faststart', out); return a;
+  }
+  const f = [];
+  if (pl.box) f.push(V.fit === 'crop' ? `scale=${pl.W}:${pl.H}:force_original_aspect_ratio=increase:flags=bicubic,crop=${pl.W}:${pl.H}` : `scale=${pl.W}:${pl.H}:force_original_aspect_ratio=decrease:flags=bicubic,pad=${pl.W}:${pl.H}:(ow-iw)/2:(oh-ih)/2:color=black`);
+  else if (pl.W !== V.w || pl.H !== V.h) f.push(`scale=${pl.W}:${pl.H}:flags=bicubic`);
+  if (pl.fpsSel && pl.fpsSel < ((V.info && V.info.fps) || 999)) f.push('fps=' + pl.fpsSel);
+  f.push('setsar=1');
+  if (pl.gif) {
+    a.push('-vf', f.join(',') + ',split[a][b];[a]palettegen=max_colors=192:stats_mode=diff[p];[b][p]paletteuse=dither=bayer:bayer_scale=4', '-loop', '0', out);
+    return a;
+  }
+  if (pl.webm) {
+    a.push('-vf', f.join(','), '-map', '0:v:0', '-c:v', 'libvpx', '-deadline', 'realtime', '-cpu-used', pl.speed === 'medium' ? '4' : '8', '-b:v', pl.vbr + 'k', '-maxrate', Math.round(pl.vbr * 1.4) + 'k', '-bufsize', Math.round(pl.vbr * 2) + 'k');
+    if (pl.audio) a.push('-map', '0:a:0?', '-c:a', 'libopus', '-b:a', pl.abr + 'k'); else a.push('-an');
+    a.push(out); return a;
+  }
+  a.push('-vf', f.join(','), '-map', '0:v:0');
+  a.push('-c:v', 'libx264', '-preset', pl.speed, '-pix_fmt', 'yuv420p', '-profile:v', 'high');
+  if (pl.vbr) a.push('-b:v', pl.vbr + 'k', '-maxrate', Math.round(pl.vbr * 1.4) + 'k', '-bufsize', Math.round(pl.vbr * 2) + 'k');
+  else a.push('-crf', String(pl.crf));
+  if (pl.audio) a.push('-map', '0:a:0?', '-c:a', 'aac', '-b:a', pl.abr + 'k', '-ac', '2'); else a.push('-an');
+  a.push('-movflags', '+faststart', out);
+  return a;
+}
+$('vidProbe').onclick = async () => {
+  const pl = vidPlan(); const mid = vTrim.s + Math.max(0, (pl.outDur - 3) / 2);
+  const out = pl.gif ? '/odhad.gif' : pl.webm ? '/odhad.webm' : '/odhad.mp4';
+  try {
+    await ensureMount(V.file);
+    const data = await ffRun(vidArgs(pl, mounted, out, mid), out, Math.min(3, pl.outDur), 'Počítam presný odhad…');
+    const est = data.byteLength * (pl.outDur / Math.min(3, pl.outDur));
+    $('vidEst').innerHTML = `<b>≈ ${fmtB(est)}</b><span>${pl.W}×${pl.H} · ${Math.round(pl.fps)} fps · ${fmtT(pl.outDur)} · podľa 3 s ukážky</span>`;
+  } catch (e) { if (!/zrušené/.test(e.message)) toast(e.message); }
+};
+async function hwConvert(pl) {
+  const M = await getMB();
+  run('Konvertujem čipom telefónu…'); prog(0, 'Pripravujem…');
+  const input = new M.Input({ source: new M.BlobSource(V.file), formats: M.ALL_FORMATS });
+  const output = new M.Output({ format: new M.Mp4OutputFormat({ fastStart: 'in-memory' }), target: new M.BufferTarget() });
+  const video = { codec: 'avc', bitrate: pl.vbr * 1000, width: pl.W, height: pl.H, fit: pl.box ? (V.fit === 'crop' ? 'cover' : 'contain') : 'fill', allowRotationMetadata: false, forceTranscode: true, keyFrameInterval: 2 };
+  if (pl.fpsSel && pl.fpsSel < ((V.info && V.info.fps) || 999)) video.frameRate = pl.fpsSel;
+  const conv = await M.Conversion.init({ input, output, video, audio: pl.audio ? {} : { discard: true }, trim: { start: vTrim.s, end: vTrim.e } });
+  if (!conv.isValid || !conv.utilizedTracks.some((t) => t.isVideoTrack && t.isVideoTrack())) throw new Error('nepodporované');
+  const lostAudio = pl.audio && conv.discardedTracks.some((d) => d.track.isAudioTrack && d.track.isAudioTrack());
+  let killed = false; cancelFn = () => { killed = true; conv.cancel(); };
+  const t0 = performance.now();
+  conv.onProgress = (r) => { const el = (performance.now() - t0) / 1000, left = r > 0.03 ? el / r - el : 0; prog(r, `${Math.round(r * 100)} %${left > 1 ? ' · zostáva asi ' + (left > 90 ? Math.round(left / 60) + ' min' : Math.round(left) + ' s') : ''}`); };
+  await conv.execute();
+  if (killed) throw new Error('zrušené');
+  done();
+  return { data: output.target.buffer, lostAudio };
+}
+$('vidGo').onclick = async () => {
+  const pl = vidPlan(); const copy = $('vidCopy').checked;
+  if (pl.hw) {
+    try {
+      const r = await hwConvert(pl);
+      const blob = new Blob([r.data], { type: 'video/mp4' });
+      showResult([{ name: baseName(V.file.name) + (vTrim.full() ? '' : '-strih') + '.mp4', blob, kind: 'vid', note: `${pl.W}×${pl.H}${r.lostAudio ? ' · zvuk sa nedal zachovať' : ''}` }], V.file.size);
+      return;
+    } catch (e) {
+      done(); if (/zrušené|cancel/i.test(e.message)) return;
+      toast('Čip tento súbor nezvládol – skúšam klasické spracovanie.'); await sleep(600);
+      V.eng = 'ff'; setChip('vidEng', 'ff'); vidUI(); return $('vidGo').onclick();
+    }
+  }
+  const ext = copy ? 'mp4' : pl.gif ? 'gif' : pl.webm ? 'webm' : 'mp4'; const out = '/vystup.' + ext;
+  try {
+    await ensureMount(V.file);
+    const data = await ffRun(vidArgs(pl, mounted, out), out, pl.outDur, copy ? 'Strihám…' : pl.gif ? 'Vytváram GIF…' : 'Konvertujem video…');
+    const blob = new Blob([data], { type: pl.gif ? 'image/gif' : pl.webm ? 'video/webm' : 'video/mp4' });
+    showResult([{ name: baseName(V.file.name) + (vTrim.full() ? '' : '-strih') + '.' + ext, blob, kind: pl.gif ? 'img' : 'vid', note: copy ? fmtT(pl.outDur) : `${pl.W}×${pl.H}` }], V.file.size);
+  } catch (e) { if (!/zrušené/.test(e.message)) toast(e.message); }
+};
+
+/* =====================================================================
+   ZVUK
+   ===================================================================== */
+let A = { file: null, dur: 0, info: null, fmt: 'mp3' };
+chips('audFmt', (v) => { A.fmt = v; audUI(); });
+const aBr = chips('audBr', () => audUI()), aCh = chips('audCh', () => audUI()), aSr = chips('audSr', () => audUI());
+['audTgt', 'audFi', 'audFo', 'audVol'].forEach((id) => $(id).addEventListener('input', () => audUI()));
+['audTgtOn', 'audNorm'].forEach((id) => $(id).addEventListener('change', () => audUI()));
+const aEl = $('audEl'); const aTrim = trimUI('audTrimCard', aEl, () => audUI());
+$('audNew').onclick = () => $('audIn').click();
+$('audClr').onclick = () => { aEl.pause(); URL.revokeObjectURL(aEl.src); aEl.removeAttribute('src'); aEl.load(); A.file = null; A.info = null; A.dur = 0; $('audWork').hidden = true; };
+$('audIn').onchange = (e) => { const f = e.target.files[0]; e.target.value = ''; if (f) loadAud(f); };
+async function loadAud(f) {
+  A.file = f; A.info = null; A.dur = 0; aEl.src = URL.createObjectURL(f); $('audWork').hidden = false;
+  aEl.onloadedmetadata = () => { if (isFinite(aEl.duration)) { A.dur = aEl.duration; aTrim.set(A.dur); audInfo(); audUI(); } };
+  try { A.info = await ffProbe(f); if (!A.dur && A.info.dur) { A.dur = A.info.dur; aTrim.set(A.dur); } if (!A.info.acodec) toast('Súbor nemá zvukovú stopu.'); audInfo(); audUI(); }
+  catch (err) { done(); toast(err.message); }
+}
+function audInfo() {
+  const i = A.info || {};
+  $('audInfo').innerHTML = `<span><b>${fmtT(A.dur)}</b></span><span><b>${fmtB(A.file.size)}</b></span>${i.acodec ? `<span>${esc(i.acodec.toUpperCase())}${i.abr ? ' · ' + i.abr + ' kb/s' : ''}</span>` : ''}`;
+}
+function audPlan() {
+  const outDur = Math.max(0.1, aTrim.e - aTrim.s); let br = +aBr();
+  if ($('audTgtOn').checked) {
+    const raw = (+$('audTgt').value || 1) * 8388608 * 0.97 / outDur / 1000;
+    const std = [32, 40, 48, 56, 64, 80, 96, 112, 128, 160, 192, 224, 256, 320];
+    br = std.filter((b) => b <= raw).pop() || 32;
+  }
+  return { outDur, br };
+}
+function audUI() {
+  if (!A.file) return;
+  const lossless = A.fmt === 'alac';
+  $('audTgtOn').closest('.sw').hidden = lossless; $('audTgtRow').hidden = lossless || !$('audTgtOn').checked; $('audBrRow').hidden = lossless || $('audTgtOn').checked;
+  $('fiV').textContent = $('audFi').value.replace('.', ',') + ' s'; $('foV').textContent = $('audFo').value.replace('.', ',') + ' s'; $('volV').textContent = $('audVol').value + ' %';
+  const pl = audPlan(); const est = lossless ? (+aSr()) * (+aCh()) * 2 * pl.outDur * 0.58 : pl.br * 1000 / 8 * pl.outDur * 1.01 + 2048;
+  const tgt = !lossless && $('audTgtOn').checked ? (+$('audTgt').value) * 1048576 : 0;
+  $('audEst').classList.toggle('warn', !!tgt && est > tgt);
+  $('audEst').innerHTML = `<b>${lossless ? '≈ ' : ''}${fmtB(est)}</b><span>${lossless ? 'ALAC bezstratovo' : A.fmt.toUpperCase() + ' · ' + pl.br + ' kb/s'} · ${aCh() === '1' ? 'mono' : 'stereo'} · ${fmtT(pl.outDur)}${tgt && est > tgt ? ' · ani pri najnižšej kvalite sa nezmestí, skráť úsek' : ''}</span>`;
+}
+$('audGo').onclick = async () => {
+  const pl = audPlan(); const ext = A.fmt === 'mp3' ? 'mp3' : 'm4a'; const out = '/vystup.' + ext;
+  const a = ['-hide_banner', '-y'];
+  if (aTrim.s > 0) a.push('-ss', aTrim.s.toFixed(3));
+  try {
+    await ensureMount(A.file);
+    a.push('-i', mounted, '-t', pl.outDur.toFixed(3), '-vn', '-map', '0:a:0');
+    const af = []; const fi = +$('audFi').value, fo = +$('audFo').value, vol = +$('audVol').value;
+    if ($('audNorm').checked) af.push('loudnorm=I=-16:TP=-1.5:LRA=11');
+    if (vol !== 100) af.push('volume=' + (vol / 100).toFixed(2));
+    if (fi > 0) af.push('afade=t=in:st=0:d=' + fi);
+    if (fo > 0) af.push('afade=t=out:st=' + Math.max(0, pl.outDur - fo).toFixed(2) + ':d=' + fo);
+    if (af.length) a.push('-af', af.join(','));
+    a.push('-ac', aCh(), '-ar', aSr());
+    if (A.fmt === 'mp3') a.push('-c:a', 'libmp3lame', '-b:a', pl.br + 'k');
+    else if (A.fmt === 'alac') a.push('-c:a', 'alac', '-sample_fmt', 's16p', '-movflags', '+faststart');
+    else a.push('-c:a', 'aac', '-b:a', pl.br + 'k', '-movflags', '+faststart');
+    a.push(out);
+    const data = await ffRun(a, out, pl.outDur, 'Konvertujem zvuk…');
+    const blob = new Blob([data], { type: A.fmt === 'mp3' ? 'audio/mpeg' : 'audio/mp4' });
+    showResult([{ name: baseName(A.file.name) + '.' + ext, blob, kind: 'aud', note: A.fmt === 'alac' ? 'bezstratovo' : pl.br + ' kb/s' }], A.file.size);
+  } catch (e) { if (!/zrušené/.test(e.message)) toast(e.message); }
+};
+/* =====================================================================
+   PDF
+   ===================================================================== */
+let pdfjs = null;
+async function getPdfjs() {
+  if (pdfjs) return pdfjs;
+  pdfjs = await import(new URL('lib/pdf.min.js', location.href).href);
+  pdfjs.GlobalWorkerOptions.workerSrc = new URL('lib/pdf.worker.min.js', location.href).href;
+  return pdfjs;
+}
+const { PDFDocument, degrees, rgb, StandardFonts } = PDFLib;
+let srcs = [], pages = [], pid = 0;
+const P = { page: 'img', fmt: 'jpg', dpi: 150, cmp: 'mid' };
+chips('pdfPage', (v) => P.page = v); chips('pdfImgFmt', (v) => P.fmt = v); chips('pdfDpi', (v) => P.dpi = +v);
+chips('pdfCmp', (v) => { P.cmp = v; $('pdfTgtRow').hidden = v !== 'tgt'; });
+$('pdfMar').oninput = () => $('pdfMarV').textContent = $('pdfMar').value + ' mm';
+$('pdfIn').onchange = (e) => addPdfFiles([...e.target.files]);
+$('pdfAdd').onclick = () => $('pdfIn').click();
+async function addPdfFiles(files) {
+  $('pdfIn').value = ''; if (!files.length) return;
+  run('Načítavam súbory…');
+  try {
+    for (let fi = 0; fi < files.length; fi++) {
+      const f = files[fi];
+      if (/pdf$/i.test(f.type) || /\.pdf$/i.test(f.name)) {
+        const lib = await getPdfjs(); const bytes = new Uint8Array(await f.arrayBuffer());
+        let doc; try { doc = await lib.getDocument({ data: bytes.slice(0) }).promise; } catch (e) { toast(/password/i.test(e.name + e.message) ? f.name + ' je chránený heslom.' : 'Nedá sa otvoriť ' + f.name); continue; }
+        const s = { type: 'pdf', name: f.name, bytes, doc, size: f.size, cache: {} }; srcs.push(s);
+        for (let i = 0; i < doc.numPages; i++) { pages.push({ id: ++pid, src: s, idx: i, rot: 0, crop: null, texts: [], sel: false, thumb: '' }); prog((fi + i / doc.numPages) / files.length, `${f.name}: ${i + 1}/${doc.numPages}`); }
+      } else if (/^image\//.test(f.type) || /\.(heic|heif|jpe?g|png|webp|gif)$/i.test(f.name)) {
+        const m = await loadImage(f).catch(() => null); if (!m) { toast('Nedá sa otvoriť ' + f.name); continue; }
+        const s = { type: 'img', name: f.name, blob: f, im: m.im, url: m.url, w: m.w, h: m.h, size: f.size }; srcs.push(s);
+        pages.push({ id: ++pid, src: s, idx: 0, rot: 0, crop: null, texts: [], sel: false, thumb: m.url });
+      }
+    }
+  } finally { done(); }
+  if (!pages.length) return;
+  $('pdfWork').hidden = false; drawPages(); thumbsLoop();
+}
+async function getPage(s, i) { return s.cache[i] || (s.cache[i] = await s.doc.getPage(i + 1)); }
+// vyrenderuje stranu do canvasu (s orezom a textami)
+async function renderPage(p, scale, { edits = true } = {}) {
+  if (p.src.type === 'img') {
+    const s = p.src, sw = p.rot % 180 ? s.h : s.w, sh = p.rot % 180 ? s.w : s.h;
+    const k = Math.min(scale, Math.sqrt(CANVAS_MAX / (s.w * s.h)));
+    const c = document.createElement('canvas'); c.width = Math.round(sw * k); c.height = Math.round(sh * k);
+    const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height);
+    x.translate(c.width / 2, c.height / 2); x.rotate(p.rot * Math.PI / 180);
+    const dw = p.rot % 180 ? c.height : c.width, dh = p.rot % 180 ? c.width : c.height; x.drawImage(s.im, -dw / 2, -dh / 2, dw, dh);
+    return { c, vp: null };
+  }
+  const pg = await getPage(p.src, p.idx);
+  const vp = pg.getViewport({ scale, rotation: (pg.rotate + p.rot) % 360 });
+  const a = vp.width * vp.height; let vv = vp; if (a > CANVAS_MAX) vv = pg.getViewport({ scale: scale * Math.sqrt(CANVAS_MAX / a), rotation: vp.rotation });
+  const c = document.createElement('canvas'); c.width = Math.floor(vv.width); c.height = Math.floor(vv.height);
+  const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height);
+  await pg.render({ canvasContext: x, viewport: vv }).promise;
+  if (edits) {
+    for (const t of p.texts) { const [tx, ty] = vv.convertToViewportPoint(t.x, t.y); x.fillStyle = t.color; x.font = `${t.size * vv.scale}px Helvetica, Arial, sans-serif`; x.fillText(t.text, tx, ty); }
+    if (p.crop) { const r = cropRect(p.crop, vv); const o = document.createElement('canvas'); o.width = Math.max(1, Math.round(r.w)); o.height = Math.max(1, Math.round(r.h)); o.getContext('2d').drawImage(c, -r.x, -r.y); return { c: o, vp: vv }; }
+  }
+  return { c, vp: vv };
+}
+function cropRect(cr, vp) { const [x1, y1] = vp.convertToViewportPoint(cr[0], cr[1]), [x2, y2] = vp.convertToViewportPoint(cr[2], cr[3]); return { x: Math.min(x1, x2), y: Math.min(y1, y2), w: Math.abs(x2 - x1), h: Math.abs(y2 - y1) }; }
+let thumbBusy = false;
+async function thumbsLoop() {
+  if (thumbBusy) return; thumbBusy = true;
+  try {
+    for (;;) {
+      const p = pages.find((q) => !q.thumb); if (!p) break;
+      const pg = await getPage(p.src, p.idx); const v = pg.getViewport({ scale: 1 });
+      const { c } = await renderPage(p, 220 / Math.max(v.width, v.height));
+      const b = await toBlob(c, 'image/jpeg', 0.8); p.thumb = URL.createObjectURL(b);
+      const img = document.querySelector(`[data-id="${p.id}"] .th img`); if (img) img.src = p.thumb;
+    }
+  } finally { thumbBusy = false; }
+}
+function redoThumb(p) { if (p.src.type === 'pdf') { if (p.thumb) URL.revokeObjectURL(p.thumb); p.thumb = ''; } thumbsLoop(); }
+const IC = { up: '◀', dn: '▶', rot: '↻', ed: '✎' };
+function drawPages() {
+  $('pdfTitle').textContent = `${pages.length} ${pages.length === 1 ? 'strana' : pages.length < 5 ? 'strany' : 'strán'}`;
+  $('pdfPages').innerHTML = pages.map((p, i) => `<div class="pg" data-id="${p.id}" aria-selected="${p.sel}"><span class="ck">✓</span>
+    <div class="th" data-t="sel"><img src="${p.thumb || 'data:image/gif;base64,R0lGODlhAQABAAAAACw='}" alt="" style="${p.src.type === 'img' ? `transform:rotate(${p.rot}deg)` : ''}"></div>
+    <div class="n"><span>${i + 1}</span><span>${p.crop ? 'orez ' : ''}${p.texts.length ? 'text' : ''}</span></div>
+    <div class="ctl"><button data-t="up" aria-label="Posunúť dopredu">${IC.up}</button><button data-t="rot" aria-label="Otočiť">${IC.rot}</button><button data-t="ed" aria-label="Upraviť">${IC.ed}</button><button data-t="dn" aria-label="Posunúť dozadu">${IC.dn}</button></div></div>`).join('');
+  const n = pages.filter((p) => p.sel).length;
+  $('pdfSelBar').hidden = !n; $('pdfSelN').textContent = n + ' vybraté';
+  $('pdfAll').textContent = n === pages.length ? 'Zrušiť výber' : 'Vybrať všetko';
+}
+$('pdfPages').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-t]'); if (!b) return;
+  const card = b.closest('.pg'); const i = pages.findIndex((p) => p.id === +card.dataset.id); const p = pages[i];
+  const t = b.dataset.t;
+  if (t === 'sel') p.sel = !p.sel;
+  if (t === 'up' && i > 0) [pages[i - 1], pages[i]] = [pages[i], pages[i - 1]];
+  if (t === 'dn' && i < pages.length - 1) [pages[i + 1], pages[i]] = [pages[i], pages[i + 1]];
+  if (t === 'rot') { p.rot = (p.rot + 90) % 360; redoThumb(p); }
+  if (t === 'ed') return openEditor(p);
+  drawPages();
+});
+$('pdfAll').onclick = () => { const all = pages.every((p) => p.sel); pages.forEach((p) => p.sel = !all); drawPages(); };
+const selected = () => pages.filter((p) => p.sel);
+$('pdfClr').onclick = () => { pages.forEach((p) => { if (p.thumb && p.src.type === 'pdf') URL.revokeObjectURL(p.thumb); }); srcs.forEach((s) => { if (s.doc) s.doc.destroy(); if (s.url) URL.revokeObjectURL(s.url); }); srcs = []; pages = []; $('pdfWork').hidden = true; };
+$('sRot').onclick = () => { selected().forEach((p) => { p.rot = (p.rot + 90) % 360; redoThumb(p); }); drawPages(); };
+$('sDel').onclick = () => { pages = pages.filter((p) => !p.sel); drawPages(); if (!pages.length) $('pdfWork').hidden = true; };
+$('sDup').onclick = () => { const out = []; pages.forEach((p) => { out.push(p); if (p.sel) out.push({ ...p, id: ++pid, sel: false, texts: [...p.texts], thumb: p.src.type === 'img' ? p.thumb : '' }); }); pages = out; drawPages(); thumbsLoop(); };
+$('sEdit').onclick = () => { const s = selected(); if (s.length) openEditor(s[0]); };
+const work = () => $('pdfOnlySel').checked && selected().length ? selected() : pages;
+
+// --- export PDF ---
+async function imgBytes(s, cropPx) {
+  // HEIC/WebP/GIF a orez cez canvas, JPG/PNG priamo
+  if (!cropPx && /jpe?g$/i.test(s.blob.type)) return { jpg: new Uint8Array(await s.blob.arrayBuffer()) };
+  if (!cropPx && /png$/i.test(s.blob.type)) return { png: new Uint8Array(await s.blob.arrayBuffer()) };
+  const k = Math.min(1, Math.sqrt(CANVAS_MAX / (s.w * s.h)));
+  const c = document.createElement('canvas'); c.width = Math.round(s.w * k); c.height = Math.round(s.h * k);
+  const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(s.im, 0, 0, c.width, c.height);
+  return { jpg: new Uint8Array(await (await toBlob(c, 'image/jpeg', 0.92)).arrayBuffer()) };
+}
+async function buildPdf(list, onP) {
+  const out = await PDFDocument.create(); const libs = new Map();
+  const mm = (+$('pdfMar').value) * 72 / 25.4;
+  for (let i = 0; i < list.length; i++) {
+    const p = list[i]; onP && onP(i / list.length, `${i + 1} / ${list.length}`);
+    if (p.src.type === 'pdf') {
+      let lib = libs.get(p.src); if (!lib) { lib = await PDFDocument.load(p.src.bytes, { ignoreEncryption: true }); libs.set(p.src, lib); }
+      const [cp] = await out.copyPages(lib, [p.idx]); out.addPage(cp);
+      if (p.rot) cp.setRotation(degrees((cp.getRotation().angle + p.rot) % 360));
+      if (p.crop) { const [a, b, c, d] = p.crop; cp.setCropBox(Math.min(a, c), Math.min(b, d), Math.abs(c - a), Math.abs(d - b)); }
+      if (p.texts.length) {
+        const total = (cp.getRotation().angle) % 360;
+        for (const t of p.texts) {
+          const png = await textPng(t);
+          const im = await out.embedPng(png.bytes); const h = t.size, w = h * png.ratio;
+          cp.drawImage(im, { x: t.x, y: t.y - h * 0.22, width: w, height: h * 1.25, rotate: degrees(total) });
+        }
+      }
+    } else {
+      const s = p.src; const b = await imgBytes(s); const im = b.jpg ? await out.embedJpg(b.jpg) : await out.embedPng(b.png);
+      let pw, ph; const iw = s.w * 0.75, ih = s.h * 0.75;
+      if (P.page === 'img') { pw = iw + 2 * mm; ph = ih + 2 * mm; }
+      else { pw = P.page === 'a4' ? 595.28 : 612; ph = P.page === 'a4' ? 841.89 : 792; if ((iw > ih) !== (pw > ph) && p.rot % 180 === 0) [pw, ph] = [ph, pw]; if (p.rot % 180 && (ih > iw) !== (pw > ph)) [pw, ph] = [ph, pw]; }
+      const pg = out.addPage([pw, ph]);
+      const k = Math.min((pw - 2 * mm) / iw, (ph - 2 * mm) / ih); const dw = iw * k, dh = ih * k;
+      pg.drawImage(im, { x: (pw - dw) / 2, y: (ph - dh) / 2, width: dw, height: dh });
+      if (p.rot) pg.setRotation(degrees(p.rot));
+    }
+  }
+  if ($('pdfNum').checked) {
+    const font = await out.embedFont(StandardFonts.Helvetica); const ps = out.getPages();
+    ps.forEach((pg, i) => { const box = pg.getCropBox(); const t = `${i + 1} / ${ps.length}`; const w = font.widthOfTextAtSize(t, 10); pg.drawText(t, { x: box.x + box.width / 2 - w / 2, y: box.y + 16, size: 10, font, color: rgb(0.35, 0.35, 0.35) }); });
+  }
+  return new Blob([await out.save()], { type: 'application/pdf' });
+}
+async function textPng(t) {
+  const fs = 64; const c = document.createElement('canvas'); const x = c.getContext('2d'); x.font = `${fs}px Helvetica, Arial, sans-serif`;
+  const w = Math.ceil(x.measureText(t.text).width) + 4; c.width = w; c.height = Math.ceil(fs * 1.25);
+  const y = c.getContext('2d'); y.font = `${fs}px Helvetica, Arial, sans-serif`; y.fillStyle = t.color; y.textBaseline = 'alphabetic'; y.fillText(t.text, 2, fs * 0.98);
+  return { bytes: new Uint8Array(await (await toBlob(c, 'image/png')).arrayBuffer()), ratio: c.width / fs };
+}
+const srcSize = (list) => [...new Set(list.map((p) => p.src))].reduce((a, s) => a + s.size, 0);
+const pdfName = (list) => baseName(list[0].src.name);
+$('aSave').onclick = async () => {
+  const list = work(); if (!list.length) return;
+  run('Vytváram PDF…'); try { const b = await buildPdf(list, prog); done(); showResult([{ name: pdfName(list) + (srcs.length > 1 ? '-spojene' : '') + '.pdf', blob: b, kind: 'pdf', note: list.length + ' str.' }], srcSize(list)); } catch (e) { done(); toast('Nepodarilo sa: ' + e.message); }
+};
+$('aSplit').onclick = async () => {
+  const list = work(); if (!list.length) return;
+  const rs = $('pdfRanges').value.trim(); let groups = [];
+  if (rs) {
+    for (const part of rs.split(/[,;]+/)) { const m = part.trim().match(/^(\d+)\s*(?:-\s*(\d+))?$/); if (!m) continue; const a = +m[1], b = +(m[2] || m[1]); const g = list.slice(Math.max(0, a - 1), Math.min(list.length, b)); if (g.length) groups.push({ g, n: a === b ? `${a}` : `${a}-${b}` }); }
+    if (!groups.length) return toast('Rozsah zadaj ako napr. 1-3, 5');
+  } else groups = list.map((p, i) => ({ g: [p], n: String(i + 1) }));
+  run('Rozdeľujem…'); const out = [];
+  try { for (let i = 0; i < groups.length; i++) { prog(i / groups.length, `${i + 1} / ${groups.length}`); out.push({ name: `${pdfName(list)}-strana-${groups[i].n}.pdf`, blob: await buildPdf(groups[i].g), kind: 'pdf' }); } done(); showResult(out, srcSize(list), 'Rozdelené'); }
+  catch (e) { done(); toast('Nepodarilo sa: ' + e.message); }
+};
+$('aImg').onclick = async () => {
+  const list = work(); if (!list.length) return;
+  run('Prevádzam na obrázky…'); const out = []; let stop = false; cancelFn = () => stop = true;
+  try {
+    for (let i = 0; i < list.length; i++) {
+      if (stop) return; prog(i / list.length, `${i + 1} / ${list.length}`);
+      const { c } = await renderPage(list[i], list[i].src.type === 'img' ? 1 : P.dpi / 72);
+      out.push({ name: `${pdfName(list)}-${i + 1}.${P.fmt}`, blob: await toBlob(c, mime[P.fmt], 0.9), kind: 'img', note: `${c.width}×${c.height}` });
+    }
+    done(); showResult(out, 0, 'Obrázky hotové');
+  } catch (e) { done(); toast('Nepodarilo sa: ' + e.message); }
+};
+async function rasterPdf(list, dpi, q, onP) {
+  const out = await PDFDocument.create();
+  for (let i = 0; i < list.length; i++) {
+    onP && onP(i / list.length, `${i + 1} / ${list.length}`);
+    const p = list[i]; let c, wpt, hpt;
+    if (p.src.type === 'img') { const s = p.src; ({ c } = await renderPage(p, Math.min(1, (dpi / 72) * 842 / Math.max(s.w, s.h)))); const k = 842 / Math.max(c.width, c.height); wpt = c.width * k; hpt = c.height * k; }
+    else { ({ c } = await renderPage(p, dpi / 72)); wpt = c.width * 72 / dpi; hpt = c.height * 72 / dpi; }
+    const jb = new Uint8Array(await (await toBlob(c, 'image/jpeg', q)).arrayBuffer());
+    const im = await out.embedJpg(jb); const pg = out.addPage([wpt, hpt]); pg.drawImage(im, { x: 0, y: 0, width: wpt, height: hpt });
+  }
+  return new Blob([await out.save()], { type: 'application/pdf' });
+}
+$('aZip').onclick = async () => {
+  const list = work(); if (!list.length) return;
+  const ladder = { hi: [[150, 0.8]], mid: [[110, 0.65]], lo: [[80, 0.45]], tgt: [[150, 0.8], [120, 0.68], [100, 0.58], [85, 0.5], [72, 0.42], [60, 0.32], [50, 0.25]] }[P.cmp];
+  const tgt = (+$('pdfTgt').value || 1) * 1048576; let stop = false;
+  run('Zmenšujem PDF…'); cancelFn = () => stop = true; let b = null;
+  try {
+    for (let i = 0; i < ladder.length; i++) {
+      if (stop) return; const [dpi, q] = ladder[i];
+      b = await rasterPdf(list, dpi, q, (r, s) => prog((i + r) / ladder.length, P.cmp === 'tgt' ? `pokus ${i + 1}: ${s}` : s));
+      if (P.cmp !== 'tgt' || b.size <= tgt) break;
+    }
+    done(); showResult([{ name: pdfName(list) + '-zmensene.pdf', blob: b, kind: 'pdf', note: P.cmp === 'tgt' && b.size > tgt ? 'menej sa nedalo' : '' }], srcSize(list), 'PDF zmenšené');
+  } catch (e) { done(); toast('Nepodarilo sa: ' + e.message); }
+};
+async function pageText(p, rect) {
+  if (p.src.type !== 'pdf') return '';
+  const pg = await getPage(p.src, p.idx); const tc = await pg.getTextContent();
+  let items = tc.items.filter((it) => it.str);
+  if (rect) { items = items.filter((it) => { const x = it.transform[4], y = it.transform[5]; return x >= Math.min(rect[0], rect[2]) - 2 && x <= Math.max(rect[0], rect[2]) && y >= Math.min(rect[1], rect[3]) - 2 && y <= Math.max(rect[1], rect[3]); }); }
+  let outS = '', lastY = null;
+  for (const it of items) { const y = it.transform[5]; if (lastY !== null && Math.abs(y - lastY) > 2) outS += '\n'; else if (outS && !outS.endsWith(' ') && !it.str.startsWith(' ')) outS += it.hasEOL ? '\n' : ''; outS += it.str; if (it.hasEOL) outS += '\n'; lastY = y; }
+  return outS.replace(/\n{3,}/g, '\n\n').trim();
+}
+function showText(t) { $('txtA').value = t || '(Na stranách sa nenašiel text – môže ísť o naskenovaný obrázok.)'; $('txtOv').hidden = false; }
+$('aText').onclick = async () => {
+  const list = work(); run('Čítam text…'); let s = '';
+  try { for (let i = 0; i < list.length; i++) { prog(i / list.length); const t = await pageText(list[i]); if (t) s += (list.length > 1 ? `— Strana ${i + 1} —\n` : '') + t + '\n\n'; } } finally { done(); }
+  showText(s.trim());
+};
+$('txtClose').onclick = () => $('txtOv').hidden = true;
+$('txtCopy').onclick = async () => { try { await navigator.clipboard.writeText($('txtA').value); toast('Skopírované'); } catch { $('txtA').select(); toast('Označené – skopíruj podržaním prsta'); } };
+$('txtSave').onclick = () => saveFile('text.txt', $('txtA').value);
+
+/* --- editor strany --- */
+let ED = { p: null, vp: null, scale: 1, rect: null, mode: 'sel' };
+chips('edMode', (v) => { ED.mode = v; $('edSelActs').hidden = v !== 'sel'; $('edTextActs').hidden = v !== 'text'; $('edHint').textContent = v === 'sel' ? 'Potiahni prstom cez stranu a označ oblasť.' : 'Ťukni na miesto, kam dať text.'; $('edRect').hidden = v !== 'sel' || !ED.rect; });
+async function openEditor(p) {
+  ED.p = p; ED.rect = null; $('edRect').hidden = true; $('edOv').hidden = false;
+  $('edTitle').textContent = 'Strana ' + (pages.indexOf(p) + 1);
+  $('edUncrop').hidden = !p.crop; $('edTxt').hidden = p.src.type !== 'pdf'; $('edCropAll').hidden = selected().length < 2;
+  const target = Math.min(1400, Math.round(Math.min(innerWidth, 760) * (devicePixelRatio || 2)));
+  let r;
+  if (p.src.type === 'pdf') { const pg = await getPage(p.src, p.idx); const v = pg.getViewport({ scale: 1, rotation: (pg.rotate + p.rot) % 360 }); ED.scale = target / Math.max(v.width, v.height) * 1.2; r = await renderPage(p, ED.scale, { edits: false }); }
+  else { ED.scale = target / Math.max(p.src.w, p.src.h); r = await renderPage(p, ED.scale); }
+  ED.vp = r.vp; const cv = $('edCv'); cv.width = r.c.width; cv.height = r.c.height; cv.getContext('2d').drawImage(r.c, 0, 0);
+  if (p.crop && r.vp) { const cr = cropRect(p.crop, r.vp); ED.rect = [cr.x, cr.y, cr.x + cr.w, cr.y + cr.h]; drawRect(); }
+  drawTexts();
+}
+function cvScale() { const cv = $('edCv'); return cv.getBoundingClientRect().width / cv.width; }
+function drawRect() {
+  const r = ED.rect, el = $('edRect'); if (!r) { el.hidden = true; return; }
+  const k = cvScale(); el.hidden = ED.mode !== 'sel';
+  Object.assign(el.style, { left: Math.min(r[0], r[2]) * k + 'px', top: Math.min(r[1], r[3]) * k + 'px', width: Math.abs(r[2] - r[0]) * k + 'px', height: Math.abs(r[3] - r[1]) * k + 'px' });
+}
+function drawTexts() {
+  const p = ED.p, k = cvScale();
+  $('edTexts').innerHTML = (p && ED.vp ? p.texts : []).map((t) => { const [x, y] = ED.vp.convertToViewportPoint(t.x, t.y); return `<span class="tx" style="left:${x * k}px;top:${y * k}px;font-size:${t.size * ED.vp.scale * k}px;color:${esc(t.color)}">${esc(t.text)}</span>`; }).join('');
+}
+{
+  const ed = $('ed'); let start = null, moving = null;
+  const pt = (e) => { const r = $('edCv').getBoundingClientRect(), k = $('edCv').width / r.width; return [Math.max(0, Math.min($('edCv').width, (e.clientX - r.left) * k)), Math.max(0, Math.min($('edCv').height, (e.clientY - r.top) * k))]; };
+  ed.addEventListener('pointerdown', (e) => {
+    const q = pt(e);
+    if (ED.mode === 'text') { placeText(q); return; }
+    ed.setPointerCapture(e.pointerId); const r = ED.rect;
+    if (r && q[0] > Math.min(r[0], r[2]) + 20 && q[0] < Math.max(r[0], r[2]) - 20 && q[1] > Math.min(r[1], r[3]) + 20 && q[1] < Math.max(r[1], r[3]) - 20) moving = { q, r: [...r] };
+    else { start = q; ED.rect = [q[0], q[1], q[0], q[1]]; drawRect(); }
+  });
+  ed.addEventListener('pointermove', (e) => {
+    const q = pt(e);
+    if (moving) { const dx = q[0] - moving.q[0], dy = q[1] - moving.q[1]; ED.rect = moving.r.map((v, i) => v + (i % 2 ? dy : dx)); drawRect(); }
+    else if (start) { ED.rect = [start[0], start[1], q[0], q[1]]; drawRect(); }
+  });
+  const end = () => { if (ED.rect && Math.abs(ED.rect[2] - ED.rect[0]) < 8) { ED.rect = null; drawRect(); } start = moving = null; };
+  ed.addEventListener('pointerup', end); ed.addEventListener('pointercancel', end);
+  addEventListener('resize', () => { if (!$('edOv').hidden) { drawRect(); drawTexts(); } });
+}
+function rectPdf() { const r = ED.rect; const a = ED.vp.convertToPdfPoint(r[0], r[1]), b = ED.vp.convertToPdfPoint(r[2], r[3]); return [a[0], a[1], b[0], b[1]]; }
+function needRect() { if (!ED.rect) { toast('Najprv potiahni prstom a označ oblasť.'); return false; } return true; }
+async function cropImgSrc(p) {
+  // obrázková strana: orez priamo v pixeloch
+  const s = p.src, cv = $('edCv'); const r = ED.rect; const kk = 1 / ED.scale;
+  // obrátiť rotáciu do pôvodných súradníc
+  const x0 = Math.min(r[0], r[2]) * kk, y0 = Math.min(r[1], r[3]) * kk, w = Math.abs(r[2] - r[0]) * kk, h = Math.abs(r[3] - r[1]) * kk;
+  const o = oriented({ im: s.im, w: s.w, h: s.h, rot: p.rot, flip: false }, 1);
+  const c = document.createElement('canvas'); c.width = Math.round(w * o.k); c.height = Math.round(h * o.k);
+  c.getContext('2d').drawImage(o.c, -x0 * o.k, -y0 * o.k);
+  const blob = await toBlob(c, 'image/jpeg', 0.93); const m = await loadImage(new File([blob], s.name.replace(/\.[^.]+$/, '') + '-orez.jpg', { type: 'image/jpeg' }));
+  const ns = { type: 'img', name: m.file.name, blob: m.file, im: m.im, url: m.url, w: m.w, h: m.h, size: blob.size }; srcs.push(ns);
+  p.src = ns; p.rot = 0; p.thumb = m.url;
+}
+$('edCrop').onclick = async () => { if (!needRect()) return; const p = ED.p; if (p.src.type === 'pdf') { p.crop = rectPdf(); redoThumb(p); } else await cropImgSrc(p); drawPages(); $('edOv').hidden = true; toast('Strana orezaná'); };
+$('edCropAll').onclick = () => { if (!needRect()) return; if (ED.p.src.type !== 'pdf') return toast('Hromadný orez funguje pre PDF strany.'); const c = rectPdf(); selected().filter((p) => p.src.type === 'pdf').forEach((p) => { p.crop = c; redoThumb(p); }); drawPages(); $('edOv').hidden = true; toast('Vybrané strany orezané'); };
+$('edUncrop').onclick = () => { ED.p.crop = null; redoThumb(ED.p); drawPages(); $('edOv').hidden = true; };
+$('edCut').onclick = async () => {
+  if (!needRect()) return; const p = ED.p; run('Vyrezávam…');
+  try {
+    let c;
+    if (p.src.type === 'pdf') { const hi = 300 / 72; const { c: full, vp } = await renderPage({ ...p, crop: null }, hi); const k = vp.scale / ED.vp.scale; const r = ED.rect; c = document.createElement('canvas'); c.width = Math.round(Math.abs(r[2] - r[0]) * k); c.height = Math.round(Math.abs(r[3] - r[1]) * k); c.getContext('2d').drawImage(full, -Math.min(r[0], r[2]) * k, -Math.min(r[1], r[3]) * k); }
+    else { const s = p.src, o = oriented({ im: s.im, w: s.w, h: s.h, rot: p.rot, flip: false }, 1); const k = o.k / ED.scale, r = ED.rect; c = document.createElement('canvas'); c.width = Math.round(Math.abs(r[2] - r[0]) * k); c.height = Math.round(Math.abs(r[3] - r[1]) * k); c.getContext('2d').drawImage(o.c, -Math.min(r[0], r[2]) * k, -Math.min(r[1], r[3]) * k); }
+    const b = await toBlob(c, 'image/png'); done(); showResult([{ name: 'vyrez.png', blob: b, kind: 'img', note: `${c.width}×${c.height}` }], 0, 'Výrez');
+  } catch (e) { done(); toast('Nepodarilo sa'); }
+};
+$('edTxt').onclick = async () => { if (!needRect()) return; showText(await pageText(ED.p, rectPdf())); };
+async function placeText(q) {
+  const t = $('edT').value.trim(); if (!t) return toast('Najprv napíš text.');
+  const p = ED.p, size = +$('edTs').value || 18, color = $('edTc').value;
+  if (p.src.type === 'pdf') { const [x, y] = ED.vp.convertToPdfPoint(q[0], q[1]); p.texts.push({ x, y, size, color, text: t }); drawTexts(); redoThumb(p); drawPages(); }
+  else {
+    // obrázok: text sa vpáli priamo do obrázka
+    const s = p.src, o = oriented({ im: s.im, w: s.w, h: s.h, rot: p.rot, flip: false }, 1); const k = o.k / ED.scale; const x = o.c.getContext('2d');
+    x.fillStyle = color; x.font = `${Math.round(size * o.c.width / 600)}px Helvetica, Arial, sans-serif`; x.fillText(t, q[0] * k, q[1] * k);
+    const blob = await toBlob(o.c, 'image/jpeg', 0.93); const m = await loadImage(new File([blob], s.name.replace(/\.[^.]+$/, '') + '.jpg', { type: 'image/jpeg' }));
+    const ns = { type: 'img', name: m.file.name, blob: m.file, im: m.im, url: m.url, w: m.w, h: m.h, size: blob.size }; srcs.push(ns); p.src = ns; p.rot = 0; p.thumb = m.url;
+    drawPages(); openEditor(p);
+  }
+}
+$('edTclr').onclick = () => { ED.p.texts = []; drawTexts(); redoThumb(ED.p); drawPages(); };
+$('edClose').onclick = () => { $('edOv').hidden = true; drawPages(); };
+}
+</script>
+</body>
+</html>
