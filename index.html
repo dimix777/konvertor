@@ -34,8 +34,8 @@ button,input,select,textarea{font:inherit;color:inherit}
 .top{background:var(--g);color:#fff;padding:18px max(4vw,16px) 0}
 .top h1{font-size:30px}
 .top p{margin:4px 0 14px;color:var(--lime);font-size:14px}
-.tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;position:sticky;top:0;z-index:20;background:var(--g);padding:6px max(4vw,16px) 10px;margin:0}
-.tabs button{border:0;border-radius:12px;padding:10px 4px;min-height:44px;background:rgba(255,255,255,.08);color:#d9ece4;font-weight:600;font-size:15px;cursor:pointer}
+.tabs{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px;position:sticky;top:0;z-index:20;background:var(--g);padding:6px max(4vw,16px) 10px;margin:0}
+.tabs button{border:0;border-radius:12px;padding:10px 2px;min-height:44px;background:rgba(255,255,255,.08);color:#d9ece4;font-weight:600;font-size:14px;cursor:pointer}
 .tabs button[aria-selected=true]{background:var(--lime);color:var(--g)}
 .tabs button:focus-visible,.btn:focus-visible,.chip:focus-visible{outline:3px solid var(--cor);outline-offset:2px}
 </style>
@@ -48,6 +48,7 @@ button,input,select,textarea{font:inherit;color:inherit}
   <button role="tab" data-tab="vid" aria-selected="false">Video</button>
   <button role="tab" data-tab="aud" aria-selected="false">Zvuk</button>
   <button role="tab" data-tab="pdf" aria-selected="false">PDF</button>
+  <button role="tab" data-tab="cld" aria-selected="false">Cloud</button>
 </nav>
 
 <style>
@@ -133,7 +134,7 @@ input[type=range]{width:100%;accent-color:var(--g2);min-height:32px}
       <h3>Formát a kvalita</h3>
       <div class="chips" id="imgFmt"><button class="chip" data-v="jpg" aria-pressed="true">JPG</button><button class="chip" data-v="png" aria-pressed="false">PNG</button><button class="chip" data-v="webp" aria-pressed="false">WebP</button><button class="chip" data-v="pdf" aria-pressed="false">PDF</button></div>
       <label class="sw" style="margin-top:8px"><span>Presná veľkosť súboru</span><input type="checkbox" id="imgTgtOn"></label>
-      <div class="row" id="imgTgtRow" hidden><span>Najviac</span><input type="number" id="imgTgt" value="2" step="0.1" min="0.01" inputmode="decimal"><select id="imgTgtU"><option value="1048576">MB</option><option value="1024">KB</option></select></div>
+      <div class="row" id="imgTgtRow" hidden><span>Najviac</span><input type="number" id="imgTgt" value="2" step="0.1" min="0.01" inputmode="decimal"><select id="imgTgtU"><option value="1048576">MB</option><option value="1024">KB</option></select><select id="imgTgtScope" hidden><option value="each">na každý obrázok</option><option value="all">spolu pre všetky</option></select></div>
       <div id="imgModeRow" hidden><div class="lbl">Ako dosiahnuť veľkosť</div>
         <div class="chips" id="imgMode"><button class="chip" data-v="q" aria-pressed="true">Znížiť kvalitu</button><button class="chip" data-v="res" aria-pressed="false">Len rozlíšenie <small>kvalita ostane</small></button></div></div>
       <div id="imgQRow"><div class="lbl">Kvalita: <span class="val" id="imgQV">85 %</span></div><input type="range" id="imgQ" min="10" max="100" value="85"></div>
@@ -301,6 +302,42 @@ details.card summary{font-family:"Inter Tight",Inter,sans-serif;font-weight:700;
     </details>
   </div>
 </section>
+<!-- ============ CLOUD ============ -->
+<style>
+.link{display:flex;gap:8px;align-items:center;background:var(--lime);color:#0f2b24;border-radius:14px;padding:12px;margin:10px 0;word-break:break-all;font-weight:600}
+.box{border:1px solid var(--line);border-radius:14px;padding:10px 12px;margin-bottom:8px}
+.box .h{display:flex;justify-content:space-between;gap:8px;align-items:baseline}.box .h b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.qf{display:flex;justify-content:space-between;gap:8px;font-size:14px;padding:6px 0;border-bottom:1px solid var(--line)}
+.qf span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+</style>
+<section class="panel" id="p-cld" hidden>
+  <div class="card" id="cldNA" hidden><h3>Cloud funguje v Safari appke</h3><p style="margin:0">Otvor <a href="https://konvertor.ucebna.workers.dev" target="_blank" rel="noopener">konvertor.ucebna.workers.dev</a> – tam môžeš súbory dočasne nahrať a stiahnuť si ich v počítači.</p></div>
+  <div id="cldOn" hidden>
+    <div class="card" id="cldKeyCard" hidden>
+      <h3>Kľúč pre nahrávanie</h3>
+      <p class="mut" style="margin-top:0">Nahrávať a mazať môžeš len ty. Zadaj kľúč, ktorý si nastavil v Cloudflare ako UPLOAD_KEY. Telefón si ho zapamätá.</p>
+      <div class="row"><input type="password" id="cldKey" placeholder="Kľúč" style="flex:1" autocomplete="current-password"><button class="btn pri" id="cldKeySave">Uložiť</button></div>
+      <p class="mut" id="cldKeyMsg"></p>
+    </div>
+    <div class="card" id="cldNew">
+      <div class="row" style="justify-content:space-between"><h3 style="margin:0">Nový balík</h3><button class="chip" id="cldPick">+ Pridať súbory</button><input type="file" id="cldIn" multiple hidden></div>
+      <div id="cldQ" style="margin:8px 0"></div>
+      <div class="lbl">Názov (nepovinné)</div><input type="text" id="cldName" placeholder="napr. Fotky z tréningu" style="width:100%">
+      <div class="lbl">Heslo (nepovinné)</div>
+      <div class="row"><input type="password" id="cldPw" placeholder="bez hesla" style="flex:1" autocomplete="new-password"><button class="chip" id="cldPwShow">Ukázať</button></div>
+      <div class="lbl">Platnosť</div>
+      <div class="chips" id="cldExp"><button class="chip" data-v="3600" aria-pressed="false">1 hodina</button><button class="chip" data-v="86400" aria-pressed="true">24 hodín</button><button class="chip" data-v="604800" aria-pressed="false">7 dní</button><button class="chip" data-v="2592000" aria-pressed="false">30 dní</button><button class="chip" data-v="0" aria-pressed="false">Kým nezmažem</button></div>
+      <label class="sw" style="margin-top:6px"><span>Jednorazovo<br><span class="mut">Po stiahnutí všetkých súborov sa balík sám zmaže</span></span><input type="checkbox" id="cldOnce"></label>
+      <button class="btn pri big" id="cldGo" style="margin-top:8px">Nahrať</button>
+      <div id="cldDone"></div>
+    </div>
+    <div class="card">
+      <div class="row" style="justify-content:space-between"><h3 style="margin:0">Moje balíky</h3><button class="chip" id="cldRef">Obnoviť</button></div>
+      <div id="cldList" style="margin-top:10px"><p class="mut">Načítavam…</p></div>
+      <p class="mut" id="cldUse"></p>
+    </div>
+  </div>
+</section>
 <details class="card" style="margin-top:18px">
   <summary>Podporované formáty</summary>
   <div class="lbl">Obrázky</div><p style="margin:0">Otvorí: JPG, PNG, HEIC/HEIF z iPhonu, WebP, AVIF, GIF, TIFF, BMP. Uloží: JPG, PNG, WebP, PDF.</p>
@@ -455,15 +492,16 @@ function showResult(items, origSize, title) {
   $('resPrev').innerHTML = prev;
   $('resList').innerHTML = `<div class="est"><b>${fmtB(total)}</b><span>${items.length > 1 ? items.length + ' súborov' : esc(one.name)}${origSize ? ' · pôvodne ' + fmtB(origSize) + (diff > 0 ? ' · o ' + diff + ' % menej' : diff < 0 ? ' · o ' + (-diff) + ' % viac' : '') : ''}${one && one.note ? ' · ' + esc(one.note) : ''}</span></div>` +
     (items.length > 1 ? items.map((it, i) => `<div class="ri">${it.kind === 'img' ? `<img src="${u(it.blob)}" alt="">` : ''}<div class="t"><b>${esc(it.name)}</b>${fmtB(it.blob.size)}${it.note ? ' · ' + esc(it.note) : ''}</div><button class="chip" data-i="${i}">Uložiť</button></div>`).join('') : '');
-  $('resActs').innerHTML = items.length > 1
+  $('resActs').innerHTML = (items.length > 1
     ? `<button class="btn pri big" id="resZip">Uložiť všetko ako ZIP</button>`
-    : `<button class="btn pri big" id="resSave">Uložiť</button>`;
+    : `<button class="btn pri big" id="resSave">Uložiť</button>`) + (cloudOK ? `<button class="btn big" id="resCloud">Nahrať do cloudu${items.length > 1 ? ' (' + items.length + ')' : ''}</button>` : '');
   $('resNote').textContent = 'Na iPhone sa otvorí ponuka zdieľania – vyber Uložiť obrázok / video alebo Uložiť do Súborov.';
   $('resOv').hidden = false;
 }
 $('resList').addEventListener('click', (e) => { const b = e.target.closest('[data-i]'); if (b) { const it = resItems[+b.dataset.i]; saveFile(it.name, it.blob); } });
 $('resActs').addEventListener('click', async (e) => {
   if (e.target.id === 'resSave') saveFile(resItems[0].name, resItems[0].blob);
+  if (e.target.id === 'resCloud') { cloudAdd(resItems.map((it) => new File([it.blob], it.name, { type: it.blob.type }))); $('resOv').hidden = true; document.querySelector('[data-tab=cld]').click(); }
   if (e.target.id === 'resZip') {
     const z = new JSZip(); const used = {};
     resItems.forEach((it) => { let n = it.name; while (used[n]) n = n.replace(/(\.[^.]+)$/, '-' + (used[it.name]++) + '$1'); used[n] = 1; z.file(n, it.blob); });
@@ -542,7 +580,7 @@ $('rotL').onclick = () => { const m = imgs[cur]; m.rot = (m.rot + 270) % 360; im
 $('rotR').onclick = () => { const m = imgs[cur]; m.rot = (m.rot + 90) % 360; imgUI(); };
 $('flipH').onclick = () => { const m = imgs[cur]; m.flip = !m.flip; imgUI(); };
 $('imgZoom').oninput = (e) => { imgs[cur].zoom = e.target.value / 100; imgUI(); };
-['imgPct', 'cw', 'ch', 'imgQ', 'imgTgt', 'imgTgtU', 'imgBg'].forEach((id) => $(id).addEventListener('input', () => imgUI()));
+['imgPct', 'cw', 'ch', 'imgQ', 'imgTgt', 'imgTgtU', 'imgTgtScope', 'imgBg'].forEach((id) => $(id).addEventListener('input', () => imgUI()));
 ['imgTgtOn', 'imgSharp'].forEach((id) => $(id).addEventListener('change', () => imgUI()));
 
 function targetDims(m) {
@@ -608,6 +646,13 @@ function renderImg(m, scaleMul = 1, preview = false) {
   if (sharp) unsharp(out, s > 1.05 ? Math.min(1.1, 0.45 + (s - 1) * 0.35) : s < 0.95 ? 0.35 : 0);
   return out;
 }
+// cieľová veľkosť pre jeden obrázok; pri „spolu“ sa limit rozdelí podľa počtu pixelov
+function tgtFor(m) {
+  const base = (+$('imgTgt').value || 1) * (+$('imgTgtU').value);
+  if ($('imgTgtScope').value !== 'all' || imgs.length < 2) return base;
+  const sum = imgs.reduce((a, x) => a + x.w * x.h, 0) || 1;
+  return base * 0.98 * (m.w * m.h) / sum;
+}
 const mime = { jpg: 'image/jpeg', png: 'image/png', webp: 'image/webp' };
 const toBlob = (c, t, q) => new Promise((r) => c.toBlob(r, t, q));
 async function encodeImg(m) {
@@ -623,7 +668,7 @@ async function encodeRaw(m, type, forPdf) {
   const isPng = type === 'image/png';
   const qq = $('imgQ').value / 100;
   if (!$('imgTgtOn').checked) { const c = renderImg(m); return { blob: await toBlob(c, type, qq), W: c.width, H: c.height, q: isPng ? null : +$('imgQ').value }; }
-  const tgt = (+$('imgTgt').value || 1) * (+$('imgTgtU').value) * (forPdf ? 0.985 : 1) - (forPdf ? 1500 : 0);
+  const tgt = tgtFor(m) * (forPdf ? 0.985 : 1) - (forPdf ? 1500 : 0);
   if (isPng || I.mode === 'res') {
     // kvalita ostane, hľadá sa najväčšie rozlíšenie, ktoré sa zmestí
     const full = renderImg(m); const b0 = await toBlob(full, type, qq);
@@ -668,7 +713,7 @@ function imgUI() {
   $('imgFitRow').hidden = !box; $('bgRow').hidden = I.fit !== 'fit';
   $('imgZoom').hidden = $('zoomLbl').hidden = !(box && I.fit === 'crop');
   $('imgHint').hidden = !(box && I.fit === 'crop');
-  $('imgTgtRow').hidden = !$('imgTgtOn').checked; $('imgModeRow').hidden = !$('imgTgtOn').checked || I.fmt === 'png';
+  $('imgTgtRow').hidden = !$('imgTgtOn').checked; $('imgTgtScope').hidden = imgs.length < 2; $('imgModeRow').hidden = !$('imgTgtOn').checked || I.fmt === 'png';
   $('imgQRow').hidden = I.fmt === 'png' || ($('imgTgtOn').checked && I.mode === 'q');
   $('imgPctV').textContent = $('imgPct').value + ' %'; $('imgQV').textContent = $('imgQ').value + ' %';
   // náhľad (zmenšený)
@@ -680,9 +725,9 @@ function imgUI() {
   clearTimeout(estTimer); const seq = ++estSeq;
   estTimer = setTimeout(async () => {
     const r = await encodeImg(m); if (seq !== estSeq) return;
-    const e = $('imgEst'); const tgt = $('imgTgtOn').checked ? (+$('imgTgt').value) * (+$('imgTgtU').value) : 0;
+    const e = $('imgEst'); const tgt = $('imgTgtOn').checked ? tgtFor(m) : 0;
     e.classList.toggle('warn', !!tgt && r.blob.size > tgt);
-    e.innerHTML = `<b>${fmtB(r.blob.size)}</b><span>${r.W}×${r.H} px${r.q ? ' · kvalita ' + r.q + ' %' : ''}${r.shrunk ? ' · rozlíšenie zmenšené kvôli veľkosti' : ''}${I.fmt === 'pdf' ? ' · PDF' : ''} · pôvodne ${fmtB(m.file.size)}${imgs.length > 1 ? ' · pre tento obrázok' : ''}</span>`;
+    e.innerHTML = `<b>${fmtB(r.blob.size)}</b><span>${r.W}×${r.H} px${r.q ? ' · kvalita ' + r.q + ' %' : ''}${r.shrunk ? ' · rozlíšenie zmenšené kvôli veľkosti' : ''}${I.fmt === 'pdf' ? ' · PDF' : ''} · pôvodne ${fmtB(m.file.size)}${imgs.length > 1 ? ' · pre tento obrázok' + ($('imgTgtOn').checked && $('imgTgtScope').value === 'all' ? ` (spolu ${imgs.length} obr. do ${fmtB((+$('imgTgt').value) * (+$('imgTgtU').value))})` : '') : ''}</span>`;
   }, 350);
 }
 function renderPreview(m, pv) { return renderImg(m, pv, true); }
@@ -1318,6 +1363,101 @@ $('aText').onclick = async () => {
 $('txtClose').onclick = () => $('txtOv').hidden = true;
 $('txtCopy').onclick = async () => { try { await navigator.clipboard.writeText($('txtA').value); toast('Skopírované'); } catch { $('txtA').select(); toast('Označené – skopíruj podržaním prsta'); } };
 $('txtSave').onclick = () => saveFile('text.txt', $('txtA').value);
+
+/* =====================================================================
+   CLOUD – dočasné súbory na prenos do počítača
+   ===================================================================== */
+const cloudOK = /^https?:$/.test(location.protocol) && !/claude/.test(location.hostname) && !window.claude;
+let cQueue = [], cKey = ''; try { cKey = localStorage.getItem('konv-key') || ''; } catch {}
+const cExp = chips('cldExp');
+function cloudAdd(files) { cQueue.push(...files); cRenderQ(); }
+function cRenderQ() {
+  const tot = cQueue.reduce((a, f) => a + f.size, 0);
+  $('cldQ').innerHTML = cQueue.length ? cQueue.map((f, i) => `<div class="qf"><span>${esc(f.name)}</span><span class="val">${fmtB(f.size)} <button class="chip" data-x="${i}" style="min-height:30px;padding:2px 9px">×</button></span></div>`).join('') + `<p class="mut">${cQueue.length} súborov · spolu ${fmtB(tot)}</p>` : '<p class="mut">Pridaj súbory alebo ich pošli sem z výsledku konverzie tlačidlom „Nahrať do cloudu“.</p>';
+  $('cldGo').disabled = !cQueue.length;
+}
+async function api(path, opt = {}) {
+  const h = Object.assign({}, opt.headers || {}); if (cKey) h['x-key'] = cKey;
+  const r = await fetch(path, { ...opt, headers: h });
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok) { const e = new Error(d.error || ('Chyba ' + r.status)); e.status = r.status; throw e; }
+  return d;
+}
+const shareUrl = (id) => location.origin + '/s/' + id;
+const expTxt = (b) => b.expires ? 'platí do ' + new Date(b.expires).toLocaleString('sk-SK', { day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' }) : 'kým nezmažeš';
+async function cInit() {
+  if (!cloudOK) { $('cldNA').hidden = false; return; }
+  $('cldOn').hidden = false; cRenderQ();
+  try { const d = await api('/api/ping'); $('cldKeyCard').hidden = d.owner; if (!d.keySet) $('cldKeyMsg').textContent = 'Na serveri ešte nie je nastavený UPLOAD_KEY (Cloudflare → Worker konvertor → Settings → Variables and Secrets).'; if (d.owner) cList(); else $('cldList').innerHTML = '<p class="mut">Najprv zadaj kľúč.</p>'; }
+  catch (e) { $('cldList').innerHTML = `<p class="mut">Cloud teraz nie je dostupný (${esc(e.message)}). Skontroluj internet.</p>`; }
+}
+let cInited = false;
+document.querySelector('.tabs').addEventListener('click', (e) => { if (e.target.closest('button')?.dataset.tab === 'cld' && !cInited) { cInited = true; cInit(); } });
+if (document.querySelector('[data-tab=cld]').getAttribute('aria-selected') === 'true') { cInited = true; cInit(); }
+$('cldKeySave').onclick = async () => {
+  cKey = $('cldKey').value.trim(); if (!cKey) return;
+  try { const d = await api('/api/ping'); if (!d.owner) throw new Error('Kľúč nesedí'); try { localStorage.setItem('konv-key', cKey); } catch {} $('cldKeyCard').hidden = true; toast('Kľúč uložený'); cList(); }
+  catch (e) { $('cldKeyMsg').textContent = e.message; }
+};
+$('cldPick').onclick = () => $('cldIn').click();
+$('cldIn').onchange = (e) => { cloudAdd([...e.target.files]); e.target.value = ''; };
+$('cldQ').addEventListener('click', (e) => { const b = e.target.closest('[data-x]'); if (b) { cQueue.splice(+b.dataset.x, 1); cRenderQ(); } });
+$('cldPwShow').onclick = () => { const i = $('cldPw'); i.type = i.type === 'password' ? 'text' : 'password'; $('cldPwShow').textContent = i.type === 'password' ? 'Ukázať' : 'Skryť'; };
+function xhrPut(url, body, onP) {
+  return new Promise((res, rej) => {
+    const x = new XMLHttpRequest(); x.open('PUT', url); x.setRequestHeader('x-key', cKey);
+    x.upload.onprogress = (e) => onP && onP(e.loaded);
+    x.onload = () => { try { const d = JSON.parse(x.responseText); x.status < 300 ? res(d) : rej(new Error(d.error || 'Chyba ' + x.status)); } catch { rej(new Error('Chyba ' + x.status)); } };
+    x.onerror = () => rej(new Error('Spojenie zlyhalo')); cancelFn = () => x.abort(); x.onabort = () => rej(new Error('zrušené'));
+    x.send(body);
+  });
+}
+const CHUNK = 20 * 1048576;
+$('cldGo').onclick = async () => {
+  if (!cQueue.length) return;
+  if (!cKey) { $('cldKeyCard').hidden = false; return toast('Najprv zadaj kľúč.'); }
+  const total = cQueue.reduce((a, f) => a + f.size, 0); let sent = 0;
+  run('Nahrávam do cloudu…');
+  try {
+    const { id } = await api('/api/box', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name: $('cldName').value.trim(), password: $('cldPw').value, expires: +cExp(), once: $('cldOnce').checked }) });
+    for (let i = 0; i < cQueue.length; i++) {
+      const f = cQueue[i];
+      const st = await api(`/api/box/${id}/up?name=${encodeURIComponent(f.name)}&type=${encodeURIComponent(f.type || '')}`, { method: 'POST' });
+      const parts = []; const n = Math.max(1, Math.ceil(f.size / CHUNK));
+      for (let k = 0; k < n; k++) {
+        const chunk = f.slice(k * CHUNK, Math.min(f.size, (k + 1) * CHUNK));
+        const base = sent;
+        const pr = await xhrPut(`/api/box/${id}/up/${encodeURIComponent(st.uploadId)}/${k + 1}?key=${encodeURIComponent(st.key)}`, chunk, (l) => prog((base + l) / total, `${i + 1} / ${cQueue.length} · ${fmtB(base + l)} z ${fmtB(total)}`));
+        parts.push({ partNumber: pr.partNumber, etag: pr.etag }); sent += chunk.size;
+      }
+      await api(`/api/box/${id}/up/${encodeURIComponent(st.uploadId)}/done?key=${encodeURIComponent(st.key)}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ parts, name: f.name, size: f.size, type: f.type }) });
+    }
+    done();
+    const url = shareUrl(id); cQueue = []; cRenderQ(); $('cldPw').value = '';
+    $('cldDone').innerHTML = `<div class="link"><span style="flex:1">${esc(url)}</span></div><div class="row"><button class="btn pri" data-copy="${esc(url)}">Kopírovať odkaz</button>${navigator.share ? `<button class="btn" data-share="${esc(url)}">Poslať…</button>` : ''}</div><p class="mut">Odkaz otvor v počítači – stiahneš všetko naraz ako ZIP alebo po jednom.</p>`;
+    cList();
+  } catch (e) { done(); if (e.status === 401) { $('cldKeyCard').hidden = false; toast('Nesprávny kľúč.'); } else if (!/zrušené/.test(e.message)) toast('Nahrávanie zlyhalo: ' + e.message); }
+};
+async function cList() {
+  try {
+    const { boxes } = await api('/api/list');
+    const tot = boxes.reduce((a, b) => a + b.total, 0);
+    $('cldList').innerHTML = boxes.length ? boxes.map((b) => `<div class="box"><div class="h"><b>${esc(b.name || b.files[0]?.name || 'Balík')}</b><span class="val">${fmtB(b.total)}</span></div>
+      <div class="mut">${b.files.length} súborov · ${expTxt(b)}${b.hasPw ? ' · s heslom' : ''}${b.once ? ' · jednorazový' : ''}</div>
+      <div class="row" style="margin-top:6px"><button class="chip" data-copy="${esc(shareUrl(b.id))}">Kopírovať odkaz</button>${navigator.share ? `<button class="chip" data-share="${esc(shareUrl(b.id))}">Poslať</button>` : ''}<a class="chip" href="/s/${esc(b.id)}" target="_blank" rel="noopener" style="text-decoration:none;display:inline-flex;align-items:center;color:inherit">Otvoriť</a><button class="chip" data-del="${esc(b.id)}">Zmazať</button></div></div>`).join('') : '<p class="mut">Zatiaľ žiadne balíky.</p>';
+    $('cldUse').textContent = boxes.length ? `Spolu v cloude: ${fmtB(tot)} (zadarmo do 10 GB).` : '';
+  } catch (e) { $('cldList').innerHTML = `<p class="mut">${esc(e.message)}</p>`; if (e.status === 401) $('cldKeyCard').hidden = false; }
+}
+$('cldRef').onclick = cList;
+$('p-cld').addEventListener('click', async (e) => {
+  const c = e.target.closest('[data-copy]'), sh = e.target.closest('[data-share]'), d = e.target.closest('[data-del]');
+  if (c) { try { await navigator.clipboard.writeText(c.dataset.copy); toast('Odkaz skopírovaný'); } catch { toast(c.dataset.copy); } }
+  if (sh) { try { await navigator.share({ url: sh.dataset.share, title: 'Súbory z Konvertora' }); } catch {} }
+  if (d) {
+    if (d.dataset.sure !== '1') { d.dataset.sure = '1'; d.textContent = 'Naozaj zmazať?'; setTimeout(() => { d.dataset.sure = ''; d.textContent = 'Zmazať'; }, 4000); return; }
+    try { await api('/api/box/' + d.dataset.del, { method: 'DELETE' }); toast('Zmazané'); cList(); } catch (er) { toast(er.message); }
+  }
+});
 
 /* --- editor strany --- */
 let ED = { p: null, vp: null, scale: 1, rect: null, mode: 'sel' };

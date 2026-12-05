@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="sk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Súbory na stiahnutie</title>
+<link rel="icon" href="/icon-192.png">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@700&family=Inter:wght@400;500;600&display=swap">
+<style>
+/* VOICE: jednoduchá stránka na stiahnutie, nič navyše
+   IDEA: prepravný balík – zoznam súborov s jedným veľkým tlačidlom
+   PICTURE: zoznam súborov je obrazom stránky
+   COLOUR and TYPE: tmavozelená hlavička ako appka, biela plocha; Inter Tight + Inter
+   LAYOUT: jeden stĺpec, tlačidlá hore, zoznam pod nimi */
+:root{color-scheme:light dark;--bg:light-dark(#f4f6f4,#0c1412);--card:light-dark(#fff,#15211e);--ink:light-dark(#0f1a17,#e7efea);--mut:light-dark(#5b6b66,#93a59f);--line:light-dark(#dfe6e2,#26352f);--g2:light-dark(#00634f,#3fbf98);--chip:light-dark(#edf2ef,#1c2a26)}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif}
+header{background:#00463c;color:#fff;padding:22px max(5vw,16px)}
+header h1{font:700 30px/1.1 "Inter Tight",Inter,sans-serif;margin:0}header p{margin:4px 0 0;color:#e6f5c8;font-size:14px}
+main{max-width:760px;margin:0 auto;padding:16px max(4vw,12px) 60px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px;margin-bottom:12px}
+.btn{border:1px solid var(--line);background:var(--chip);border-radius:14px;padding:12px 16px;min-height:48px;font:600 16px Inter,sans-serif;color:inherit;cursor:pointer}
+.btn.pri{background:var(--g2);border-color:var(--g2);color:#fff}.btn:disabled{opacity:.5}
+.btn:focus-visible,input:focus-visible,a:focus-visible{outline:3px solid #ff6f59;outline-offset:2px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+input{font:16px Inter,sans-serif;border:1px solid var(--line);background:var(--chip);color:inherit;border-radius:10px;padding:10px;min-height:46px}
+.f{display:flex;gap:10px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}
+.f:last-child{border:0}.f .n{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.f .s{color:var(--mut);white-space:nowrap;font-variant-numeric:tabular-nums}
+.f a{color:var(--g2);font-weight:600;white-space:nowrap}
+.mut{color:var(--mut);font-size:14px}
+.prog{height:10px;border-radius:5px;background:var(--line);overflow:hidden;margin-top:10px}.prog i{display:block;height:100%;width:0;background:var(--g2)}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header><h1 id="t">Súbory na stiahnutie</h1><p id="sub">Konvertor · dočasné súbory</p></header>
+<main>
+  <div class="card" id="load"><p class="mut" style="margin:0">Načítavam…</p></div>
+  <form class="card" id="pw" hidden>
+    <h2 style="margin:0 0 8px;font:700 20px 'Inter Tight',Inter">Balík je chránený heslom</h2>
+    <div class="row"><input type="password" id="pwi" placeholder="Heslo" style="flex:1" autocomplete="current-password"><button class="btn pri">Otvoriť</button></div>
+    <p class="mut" id="pwm"></p>
+  </form>
+  <div id="ok" hidden>
+    <div class="card">
+      <div class="row"><button class="btn pri" id="zip">Stiahnuť všetko (ZIP)</button><button class="btn" id="each">Stiahnuť po jednom</button></div>
+      <div class="prog" id="pb" hidden><i id="pbi"></i></div>
+      <p class="mut" id="info" style="margin-bottom:0"></p>
+    </div>
+    <div class="card" id="list"></div>
+  </div>
+</main>
+<script src="/lib/jszip.min.js"></script>
+<script>
+{
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const fmtB = (b) => b >= 1048576 ? (b / 1048576).toFixed(1).replace('.', ',') + ' MB' : Math.max(1, Math.round(b / 1024)) + ' KB';
+const id = (location.pathname.split('/')[2] || '').replace(/[^a-z0-9]/g, '');
+let box = null, token = '';
+const fileUrl = (i) => `/api/box/${id}/f/${i}${token ? '?t=' + token : ''}`;
+async function open(pass) {
+  const r = await fetch('/api/box/' + id, { headers: pass ? { 'x-pass': pass } : {} });
+  const d = await r.json().catch(() => ({}));
+  $('load').hidden = true;
+  if (r.status === 401) { $('pw').hidden = false; if (pass) $('pwm').textContent = 'Nesprávne heslo.'; if (d.name) $('t').textContent = d.name; $('pwi').focus(); return; }
+  if (!r.ok) { $('load').hidden = false; $('load').innerHTML = `<p style="margin:0">${esc(d.error || 'Balík sa nenašiel.')}</p>`; return; }
+  box = d; token = d.token || '';
+  $('pw').hidden = true; $('ok').hidden = false;
+  $('t').textContent = d.name || 'Súbory na stiahnutie'; document.title = $('t').textContent;
+  const tot = d.files.reduce((a, f) => a + f.size, 0);
+  $('sub').textContent = `${d.files.length} súborov · ${fmtB(tot)}`;
+  $('info').textContent = (d.expires ? 'Dostupné do ' + new Date(d.expires).toLocaleString('sk-SK') + '. ' : '') + (d.once ? 'Jednorazový balík – po stiahnutí všetkých súborov sa zmaže.' : '');
+  $('list').innerHTML = d.files.map((f) => `<div class="f"><span class="n">${esc(f.name)}</span><span class="s">${fmtB(f.size)}</span><a href="${fileUrl(f.i)}">Stiahnuť</a></div>`).join('');
+}
+$('pw').addEventListener('submit', (e) => { e.preventDefault(); open($('pwi').value); });
+function save(blob, name) { const u = URL.createObjectURL(blob); const a = document.createElement('a'); a.href = u; a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 60000); }
+$('zip').onclick = async () => {
+  const b = $('zip'); b.disabled = true; $('pb').hidden = false;
+  try {
+    const z = new JSZip(); const used = {}; const tot = box.files.reduce((a, f) => a + f.size, 0); let got = 0;
+    for (const f of box.files) {
+      const r = await fetch(fileUrl(f.i)); if (!r.ok) throw new Error('Súbor ' + f.name + ' sa nepodarilo stiahnuť');
+      const rd = r.body.getReader(); const parts = [];
+      for (;;) { const { done, value } = await rd.read(); if (done) break; parts.push(value); got += value.length; $('pbi').style.width = Math.round(got / tot * 95) + '%'; }
+      let n = f.name; let k = 1; while (used[n]) n = f.name.replace(/(\.[^.]+)?$/, '-' + (k++) + '$1'); used[n] = 1;
+      z.file(n, new Blob(parts), { binary: true });
+    }
+    const blob = await z.generateAsync({ type: 'blob', compression: 'STORE' }, (m) => { $('pbi').style.width = (95 + m.percent / 20) + '%'; });
+    save(blob, (box.name || 'konvertor').replace(/[^\p{L}\p{N} ._-]/gu, '').trim() + '.zip');
+    $('pbi').style.width = '100%';
+  } catch (e) { $('info').textContent = e.message; }
+  b.disabled = false;
+};
+$('each').onclick = async () => {
+  for (const f of box.files) { const a = document.createElement('a'); a.href = fileUrl(f.i); a.download = f.name; document.body.appendChild(a); a.click(); a.remove(); await new Promise((r) => setTimeout(r, 700)); }
+  $('info').textContent = 'Ak prehliadač stiahol len prvý súbor, povoľ mu sťahovanie viacerých súborov naraz.';
+};
+open();
+}
+</script>
+</body>
+</html>
