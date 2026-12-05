@@ -318,6 +318,7 @@ details.card summary{font-family:"Inter Tight",Inter,sans-serif;font-weight:700;
       <p class="mut" style="margin-top:0">Nahrávať a mazať môžeš len ty. Zadaj kľúč, ktorý si nastavil v Cloudflare ako UPLOAD_KEY. Telefón si ho zapamätá.</p>
       <div class="row"><input type="password" id="cldKey" placeholder="Kľúč" style="flex:1" autocomplete="current-password"><button class="btn pri" id="cldKeySave">Uložiť</button></div>
       <p class="mut" id="cldKeyMsg"></p>
+      <p class="mut" id="cldDiag" style="margin:0"></p>
     </div>
     <div class="card" id="cldNew">
       <div class="row" style="justify-content:space-between"><h3 style="margin:0">Nový balík</h3><button class="chip" id="cldPick">+ Pridať súbory</button><input type="file" id="cldIn" multiple hidden></div>
@@ -1368,6 +1369,7 @@ $('txtSave').onclick = () => saveFile('text.txt', $('txtA').value);
 /* =====================================================================
    CLOUD – dočasné súbory na prenos do počítača
    ===================================================================== */
+const APPV = '2026-12-05c';
 const cloudOK = /^https?:$/.test(location.protocol) && !/claude/.test(location.hostname) && !window.claude;
 let cQueue = [], cKey = ''; try { cKey = localStorage.getItem('konv-key') || ''; } catch {}
 const cExp = chips('cldExp');
@@ -1389,7 +1391,7 @@ const expTxt = (b) => b.expires ? 'platí do ' + new Date(b.expires).toLocaleStr
 async function cInit() {
   if (!cloudOK) { $('cldNA').hidden = false; return; }
   $('cldOn').hidden = false; cRenderQ();
-  try { const d = await api('/api/ping'); $('cldKeyCard').hidden = d.owner; if (!d.keySet) $('cldKeyMsg').textContent = 'Na serveri ešte nie je nastavený UPLOAD_KEY (Cloudflare → Worker konvertor → Settings → Variables and Secrets).'; if (d.owner) cList(); else $('cldList').innerHTML = '<p class="mut">Najprv zadaj kľúč.</p>'; }
+  try { const d = await api('/api/ping'); $('cldDiag').textContent = `Verzia appky ${APPV} · server: kľúč ${d.keySet ? 'je nastavený' : 'NIE JE nastavený'}`; $('cldKeyCard').hidden = d.owner; if (!d.keySet) $('cldKeyMsg').textContent = 'Na serveri ešte nie je nastavený UPLOAD_KEY (Cloudflare → Worker konvertor → Settings → Variables and Secrets).'; if (d.owner) cList(); else $('cldList').innerHTML = '<p class="mut">Najprv zadaj kľúč.</p>'; }
   catch (e) { $('cldList').innerHTML = `<p class="mut">Cloud teraz nie je dostupný (${esc(e.message)}). Skontroluj internet.</p>`; }
 }
 let cInited = false;
@@ -1397,7 +1399,7 @@ document.querySelector('.tabs').addEventListener('click', (e) => { if (e.target.
 if (document.querySelector('[data-tab=cld]').getAttribute('aria-selected') === 'true') { cInited = true; cInit(); }
 $('cldKeySave').onclick = async () => {
   cKey = $('cldKey').value.trim(); if (!cKey) return;
-  try { const d = await api('/api/ping');
+  try { const d = await api('/api/ping'); $('cldDiag').textContent = `Verzia appky ${APPV} · server: kľúč ${d.keySet ? 'je nastavený' : 'NIE JE nastavený'} · zadané znaky: ${cKey.length}`;
     if (!d.keySet) throw new Error('Na serveri kľúč nie je. V Cloudflare ho pridaj v projekte konvertor → Settings → Variables and Secrets (nie v časti Build), typ Secret, názov UPLOAD_KEY, a ťukni Deploy.');
     if (!d.owner) throw new Error('Kľúč nesedí s tým v Cloudflare. Skontroluj veľké a malé písmená.'); try { localStorage.setItem('konv-key', cKey); } catch {} $('cldKeyCard').hidden = true; toast('Kľúč uložený'); cList(); }
   catch (e) { $('cldKeyMsg').textContent = e.message; }
