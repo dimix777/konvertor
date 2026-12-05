@@ -441,7 +441,8 @@ try { const t = localStorage.getItem('konv-tab'); if (t) document.querySelector(
 /* ---------- ukladanie ---------- */
 let dl = null;
 // offline režim pre samostatnú Safari appku
-if ('serviceWorker' in navigator && location.protocol === 'https:' && !/claude\.ai|claudeusercontent/.test(location.hostname)) { navigator.serviceWorker.register('sw.js').catch(() => {}); }
+if ('serviceWorker' in navigator && location.protocol === 'https:' && !/claude\.ai|claudeusercontent/.test(location.hostname)) { navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then((r) => r.update()).catch(() => {});
+  let reloaded = false; navigator.serviceWorker.addEventListener('controllerchange', () => { if (reloaded) return; reloaded = true; location.reload(); }); }
 (async () => { for (let i = 0; i < 50 && !window.claude; i++) await sleep(200); try { dl = window.claude ? await window.claude.use('downloads') : null; } catch { dl = null; } })();
 const standalone = () => !window.claude;
 async function saveFile(name, data) {
