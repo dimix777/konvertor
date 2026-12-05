@@ -42,9 +42,63 @@ async function canRead(req, env, id, m, url) {
 }
 const pub = (id, m) => ({ id, name: m.name, created: m.created, expires: m.expires, once: m.once, hasPw: !!m.pw, files: m.files.map((f, i) => ({ i, name: f.name, size: f.size, type: f.type })) });
 
+// ---------- Knižnica 3D: trvalá zbierka modelov (lib/<id>/meta.json, model.<ext>, thumb.jpg) ----------
+const LMETA = (id) => `lib/${id}/meta.json`;
+async function lib(req, env, url, seg) {
+  const m0 = req.method, id = seg[2] || '';
+  if (!id) {
+    if (!isOwner(req, env)) return err('Nesprávny kľúč', 401);
+    if (m0 === 'GET') {
+      const out = []; let cur;
+      do {
+        const l = await env.CLOUD.list({ prefix: 'lib/', delimiter: '/', cursor: cur });
+        for (const pre of l.delimitedPrefixes) { const o = await env.CLOUD.get(LMETA(pre.split('/')[1])); if (o) out.push(await o.json()); }
+        cur = l.truncated ? l.cursor : null;
+      } while (cur);
+      out.sort((a, b) => b.created - a.created);
+      return json({ items: out });
+    }
+    if (m0 === 'POST') {
+      const b = await req.json(); const nid = rid(10);
+      const ext = String(b.ext || 'glb').toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 6) || 'glb';
+      const meta = { id: nid, name: String(b.name || 'Model').slice(0, 80), ext, size: 0, tris: +b.tris || 0, dims: Array.isArray(b.dims) ? b.dims.slice(0, 3).map(Number) : [], created: Date.now(), thumb: false };
+      await env.CLOUD.put(LMETA(nid), JSON.stringify(meta));
+      return json(meta);
+    }
+    return err('Neznáma požiadavka', 404);
+  }
+  if (!/^[a-z0-9]{6,20}$/.test(id)) return err('Zlý odkaz', 404);
+  const mo = await env.CLOUD.get(LMETA(id)); if (!mo) return err('Model sa nenašiel', 404);
+  const meta = await mo.json();
+  const part = seg[3] || '';
+  if (m0 === 'GET' && !part) return json(meta);
+  if (m0 === 'GET' && (part === 'file' || part === 'thumb')) {
+    const o = await env.CLOUD.get(part === 'file' ? `lib/${id}/model.${meta.ext}` : `lib/${id}/thumb.jpg`);
+    if (!o) return err('Súbor chýba', 404);
+    const h = new Headers({ 'content-type': part === 'thumb' ? 'image/jpeg' : ({ glb: 'model/gltf-binary', stl: 'model/stl', obj: 'text/plain' }[meta.ext] || 'application/octet-stream'), 'content-length': String(o.size), 'cache-control': 'public, max-age=3600' });
+    if (part === 'file' && url.searchParams.get('dl')) h.set('content-disposition', `attachment; filename*=UTF-8''${encodeURIComponent(meta.name.replace(/[\\/]/g, '_') + '.' + meta.ext)}`);
+    return new Response(o.body, { headers: h });
+  }
+  if (!isOwner(req, env)) return err('Nesprávny kľúč', 401);
+  if (m0 === 'PUT' && (part === 'file' || part === 'thumb')) {
+    const key = part === 'file' ? `lib/${id}/model.${meta.ext}` : `lib/${id}/thumb.jpg`;
+    const o = await env.CLOUD.put(key, req.body, { httpMetadata: { contentType: part === 'thumb' ? 'image/jpeg' : 'application/octet-stream' } });
+    if (part === 'file') meta.size = o.size; else meta.thumb = true;
+    await env.CLOUD.put(LMETA(id), JSON.stringify(meta));
+    return json(meta);
+  }
+  if (m0 === 'PATCH') { const b = await req.json(); if (b.name) meta.name = String(b.name).slice(0, 80); await env.CLOUD.put(LMETA(id), JSON.stringify(meta)); return json(meta); }
+  if (m0 === 'DELETE') { const l = await env.CLOUD.list({ prefix: `lib/${id}/` }); if (l.objects.length) await env.CLOUD.delete(l.objects.map((o) => o.key)); return json({ ok: true }); }
+  return err('Neznáma požiadavka', 404);
+}
+
 export default {
   async fetch(req, env) {
     const url = new URL(req.url); const p = url.pathname;
+    if (p.startsWith('/m/')) {
+      // verejná stránka s 3D náhľadom modelu z knižnice (kto má odkaz)
+      return env.ASSETS.fetch(new Request(new URL('/model', url), { headers: req.headers }));
+    }
     if (p.startsWith('/s/')) {
       // stránka na stiahnutie balíka (otvoríš ju napr. v počítači)
       return env.ASSETS.fetch(new Request(new URL('/share', url), { headers: req.headers }));
@@ -66,6 +120,7 @@ export default {
         out.sort((a, b) => b.created - a.created);
         return json({ boxes: out });
       }
+      if (seg[1] === 'lib') return await lib(req, env, url, seg);
       if (seg[1] !== 'box') return err('Neznáma adresa', 404);
       if (seg.length === 2 && m0 === 'POST') {
         if (!envKey(env)) return err('Na Workeri chýba tajomstvo UPLOAD_KEY', 403);

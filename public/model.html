@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="sk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>3D model</title>
+<link rel="icon" href="/icon-192.png">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@700&family=Inter:wght@400;600&display=swap">
+<style>
+/* VOICE: výstava jedného modelu, nič navyše
+   IDEA: otočný podstavec v galérii
+   PICTURE: celá plocha je 3D model, ktorý sa dá otáčať prstom
+   COLOUR and TYPE: tmavozelená ako appka, svetlý podstavec; Inter Tight + Inter
+   LAYOUT: model na celú výšku, názov a tlačidlo v spodnom páse */
+:root{color-scheme:light dark;--bg:light-dark(#eef3f0,#0c1412);--ink:light-dark(#0f1a17,#e7efea);--mut:light-dark(#5b6b66,#93a59f);--g2:light-dark(#00634f,#3fbf98)}
+*{box-sizing:border-box}html,body{margin:0;height:100%}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;display:flex;flex-direction:column}
+canvas{flex:1;width:100%;min-height:0;display:block;touch-action:none;background:radial-gradient(circle at 50% 35%,light-dark(#fff,#1d2b27),var(--bg))}
+.bar{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;justify-content:space-between;padding:14px max(4vw,14px) calc(14px + env(safe-area-inset-bottom));background:#00463c;color:#fff}
+.bar h1{font:700 22px/1.1 "Inter Tight",Inter,sans-serif;margin:0}.bar p{margin:2px 0 0;color:#e6f5c8;font-size:13px}
+a.btn{background:#e6f5c8;color:#00463c;border-radius:12px;padding:11px 16px;font-weight:600;text-decoration:none;white-space:nowrap}
+a.btn:focus-visible{outline:3px solid #ff6f59;outline-offset:2px}
+#msg{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:var(--mut);pointer-events:none}
+</style>
+</head>
+<body>
+<div id="msg">Načítavam 3D model…</div>
+<canvas id="c"></canvas>
+<div class="bar"><div><h1 id="t">3D model</h1><p id="d">Otáčaj prstom, dvoma prstami približuj</p></div><a class="btn" id="dl" href="#">Stiahnuť</a></div>
+<script type="module">
+const id = (location.pathname.split('/')[2] || '').replace(/[^a-z0-9]/g, '');
+const T = await import('/lib/k3d.js'); const { THREE } = T;
+const cv = document.getElementById('c'), msg = document.getElementById('msg');
+const r = new THREE.WebGLRenderer({ canvas: cv, antialias: true, alpha: true }); r.setPixelRatio(Math.min(2, devicePixelRatio || 1));
+const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(40, 1, 0.01, 10000);
+const ctl = new T.OrbitControls(cam, cv); ctl.enableDamping = true; ctl.autoRotate = true; ctl.autoRotateSpeed = 1.2;
+cv.addEventListener('pointerdown', () => ctl.autoRotate = false);
+scene.add(new THREE.HemisphereLight(0xffffff, 0x445544, 1.6)); const sun = new THREE.DirectionalLight(0xffffff, 1.6); sun.position.set(1, 2, 1.5); scene.add(sun);
+const fit = () => { const w = cv.clientWidth, h = cv.clientHeight; r.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); };
+new ResizeObserver(fit).observe(cv);
+(function loop() { ctl.update(); r.render(scene, cam); requestAnimationFrame(loop); })();
+try {
+  const meta = await (await fetch('/api/lib/' + id)).json(); if (meta.error) throw new Error(meta.error);
+  document.getElementById('t').textContent = meta.name; document.title = meta.name + ' – 3D model';
+  if (meta.dims?.length) document.getElementById('d').textContent = meta.dims.map((v) => Math.round(v * 10) / 10).join(' × ') + ' mm · otáčaj prstom';
+  document.getElementById('dl').href = `/api/lib/${id}/file?dl=1`;
+  const buf = await (await fetch(`/api/lib/${id}/file`)).arrayBuffer(); let obj;
+  if (meta.ext === 'glb') { const L = new T.GLTFLoader(); L.setMeshoptDecoder(T.MeshoptDecoder); obj = (await new Promise((a, b) => L.parse(buf, '', a, b))).scene; }
+  else if (meta.ext === 'stl') { obj = new THREE.Mesh(new T.STLLoader().parse(buf), new THREE.MeshStandardMaterial({ color: 0x3fbf98, roughness: .55 })); obj.rotation.x = -Math.PI / 2; }
+  else if (meta.ext === 'obj') { obj = new T.OBJLoader().parse(new TextDecoder().decode(buf)); obj.traverse((o) => { if (o.isMesh) o.material = new THREE.MeshStandardMaterial({ color: 0x3fbf98, roughness: .55 }); }); obj.rotation.x = -Math.PI / 2; }
+  else throw new Error('Tento formát sa nedá zobraziť');
+  const g = new THREE.Group(); g.add(obj); scene.add(g); g.updateMatrixWorld(true);
+  const box = new THREE.Box3().setFromObject(g), c = box.getCenter(new THREE.Vector3()), s = box.getSize(new THREE.Vector3());
+  g.position.set(-c.x, -box.min.y, -c.z); const R = Math.max(s.x, s.y, s.z);
+  const asp = cv.clientWidth / (cv.clientHeight || 1); cam.position.copy(new THREE.Vector3(0.62, 0.48, 0.72).normalize().multiplyScalar(R * 1.7 * Math.max(1, 1 / asp))); ctl.target.set(0, s.y / 2, 0); cam.near = R / 200; cam.far = R * 200; cam.updateProjectionMatrix();
+  msg.remove();
+} catch (e) { msg.textContent = 'Model sa nepodarilo načítať: ' + e.message; }
+</script>
+</body>
+</html>

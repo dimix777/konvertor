@@ -1,5 +1,5 @@
 // Konvertor – offline režim. Súbory appky sa uložia v telefóne; spracovanie nikdy nejde na server.
-const V = 'konvertor-v7';
+const V = 'konvertor-v8';
 const FILES = ['./', 'index.html', 'manifest.json', 'icon-192.png', 'icon-512.png', 'apple-touch-icon.png',
   'ff/worker.js', 'ff/ffmpeg-core.js', 'lib/jszip.min.js', 'lib/pdf-lib.min.js', 'lib/pdf.min.js', 'lib/pdf.worker.min.js', 'lib/mediabunny.min.js'];
 self.addEventListener('install', (e) => { e.waitUntil(caches.open(V).then((c) => c.addAll(FILES)).then(() => self.skipWaiting())); });

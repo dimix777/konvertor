@@ -34,8 +34,8 @@ button,input,select,textarea{font:inherit;color:inherit}
 .top{background:var(--g);color:#fff;padding:18px max(4vw,16px) 0}
 .top h1{font-size:30px}
 .top p{margin:4px 0 14px;color:var(--lime);font-size:14px}
-.tabs{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px;position:sticky;top:0;z-index:20;background:var(--g);padding:6px max(4vw,16px) 10px;margin:0}
-.tabs button{border:0;border-radius:12px;padding:10px 2px;min-height:44px;background:rgba(255,255,255,.08);color:#d9ece4;font-weight:600;font-size:14px;cursor:pointer}
+.tabs{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:4px;position:sticky;top:0;z-index:20;background:var(--g);padding:6px max(4vw,16px) 10px;margin:0}
+.tabs button{border:0;border-radius:12px;padding:10px 2px;min-height:44px;background:rgba(255,255,255,.08);color:#d9ece4;font-weight:600;font-size:13px;cursor:pointer}
 .tabs button[aria-selected=true]{background:var(--lime);color:var(--g)}
 .tabs button:focus-visible,.btn:focus-visible,.chip:focus-visible{outline:3px solid var(--cor);outline-offset:2px}
 </style>
@@ -48,6 +48,7 @@ button,input,select,textarea{font:inherit;color:inherit}
   <button role="tab" data-tab="vid" aria-selected="false">Video</button>
   <button role="tab" data-tab="aud" aria-selected="false">Zvuk</button>
   <button role="tab" data-tab="pdf" aria-selected="false">PDF</button>
+  <button role="tab" data-tab="m3" aria-selected="false">3D</button>
   <button role="tab" data-tab="cld" aria-selected="false">Cloud</button>
 </nav>
 
@@ -302,6 +303,67 @@ details.card summary{font-family:"Inter Tight",Inter,sans-serif;font-weight:700;
     </details>
   </div>
 </section>
+<!-- ============ 3D ============ -->
+<style>
+.m3cv{width:100%;height:46vh;min-height:260px;display:block;border-radius:14px;background:radial-gradient(circle at 50% 30%,light-dark(#ffffff,#1d2b27),light-dark(#e6ece9,#0e1715));touch-action:none}
+.libi{display:flex;gap:10px;align-items:center;border:1px solid var(--line);border-radius:14px;padding:8px;margin-bottom:8px}
+.libi img{width:84px;height:64px;object-fit:cover;border-radius:10px;background:var(--chip);flex:none}
+.libi .t{flex:1;display:flex;flex-direction:column;gap:2px}.libi .t b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+select.sel{min-height:44px;border-radius:10px}
+</style>
+<section class="panel" id="p-m3" hidden>
+  <label class="pick" id="m3Pick">
+    <input type="file" id="m3In" multiple>
+    <b>Vybrať 3D model</b><span>STL, OBJ (aj s MTL a textúrami), GLB/GLTF, PLY, 3MF – z Tinkercadu, 3D programov aj na 3D tlač.</span>
+  </label>
+  <div id="m3Work" hidden>
+    <div class="card">
+      <canvas id="m3Cv" class="m3cv"></canvas>
+      <div class="info" id="m3Info"></div>
+      <div class="row" style="margin-top:8px"><button class="chip" id="m3RX">↻ X</button><button class="chip" id="m3RY">↻ Y</button><button class="chip" id="m3RZ">↻ Z</button><button class="chip" id="m3New">Iný model</button><button class="chip" id="m3Clr">Vymazať</button></div>
+      <p class="mut" style="margin:6px 0 0">Otáčaj prstom, dvoma prstami približuj. Model sa vždy položí na podložku.</p>
+    </div>
+    <div class="est" id="m3Est"><b>–</b><span>odhad veľkosti</span></div>
+    <div class="card">
+      <h3>Veľkosť modelu</h3>
+      <div class="chips" id="m3Size"><button class="chip" data-v="orig" aria-pressed="true">Pôvodná</button><button class="chip" data-v="50" aria-pressed="false">Kľúčenka <small>50 mm</small></button><button class="chip" data-v="30" aria-pressed="false">30 mm</button><button class="chip" data-v="80" aria-pressed="false">Figúrka <small>80 mm</small></button><button class="chip" data-v="150" aria-pressed="false">150 mm</button><button class="chip" data-v="cust" aria-pressed="false">Vlastná</button></div>
+      <div id="m3CustRow" hidden><div class="lbl">Najdlhšia strana (mm)</div><input type="number" id="m3Cust" value="50" min="1" step="1" inputmode="decimal"></div>
+      <div id="m3PctRow"><div class="lbl">Mierka: <span class="val" id="m3PctV">100 %</span></div><input type="range" id="m3Pct" min="10" max="400" step="5" value="100"></div>
+      <div class="lbl">Detail (zjednodušenie siete): <span class="val" id="m3DetV">100 %</span></div>
+      <input type="range" id="m3Det" min="1" max="100" value="100">
+      <p class="mut" style="margin:0">Menej trojuholníkov = menší súbor a plynulé načítanie. Pre web a hry často stačí 10–30 %.</p>
+    </div>
+    <div class="card">
+      <h3>Formát</h3>
+      <div class="chips" id="m3Fmt"><button class="chip" data-v="glb" aria-pressed="true">GLB <small>web, hra, učebňa</small></button><button class="chip" data-v="stl" aria-pressed="false">STL <small>3D tlač</small></button><button class="chip" data-v="obj" aria-pressed="false">OBJ</button><button class="chip" data-v="gcode" aria-pressed="false">G-code <small>Prusa MK4S</small></button></div>
+      <div id="m3GlbOpts">
+        <div class="lbl">Max. veľkosť textúr</div>
+        <div class="chips" id="m3Tex"><button class="chip" data-v="2048" aria-pressed="false">2048</button><button class="chip" data-v="1024" aria-pressed="true">1024</button><button class="chip" data-v="512" aria-pressed="false">512</button><button class="chip" data-v="256" aria-pressed="false">256</button></div>
+        <label class="sw"><span>Extra kompresia (meshopt)<br><span class="mut">Ešte menší súbor; prehliadač ho musí podporovať (three.js s MeshoptDecoder, Knižnica 3D áno)</span></span><input type="checkbox" id="m3Mopt"></label>
+      </div>
+      <div id="m3TgtWrap"><label class="sw"><span>Presná veľkosť súboru</span><input type="checkbox" id="m3TgtOn"></label>
+      <div class="row" id="m3TgtRow" hidden><span>Najviac</span><input type="number" id="m3Tgt" value="2" step="0.5" min="0.05" inputmode="decimal"><span>MB – appka sama zníži detail</span></div></div>
+      <div id="m3GOpts" hidden>
+        <div class="grid2">
+          <div><div class="lbl">Materiál</div><select id="m3Mat" class="sel" style="width:100%"><option value="pla">PLA</option><option value="petg">PETG</option></select></div>
+          <div><div class="lbl">Výška vrstvy</div><select id="m3Lh" class="sel" style="width:100%"><option value="0.2">0,2 mm – rýchlo</option><option value="0.15">0,15 mm – kvalita</option><option value="0.1">0,1 mm – detail</option></select></div>
+        </div>
+        <div class="lbl">Výplň</div>
+        <select id="m3Inf" class="sel" style="width:100%"><option value="10">10 %</option><option value="15" selected>15 %</option><option value="20">20 %</option><option value="40">40 % – pevné</option><option value="100">100 %</option></select>
+        <label class="sw"><span>Podpery (pre previsy)</span><input type="checkbox" id="m3Sup"></label>
+        <label class="sw"><span>Okraj (brim) – lepšia priľnavosť malých dielov</span><input type="checkbox" id="m3Brim"></label>
+        <p class="mut" style="margin:0">Pre Prusa MK4S s tryskou 0,4 mm. G-code sa vytvorí v telefóne, ulož ho na USB kľúč cez Súbory.</p>
+      </div>
+    </div>
+    <div class="sticky"><button class="btn pri big" id="m3Go">Konvertovať</button></div>
+  </div>
+  <div class="card" style="margin-top:14px">
+    <div class="row" style="justify-content:space-between"><h3 style="margin:0">Knižnica 3D</h3><button class="chip" id="m3LibRef">Obnoviť</button></div>
+    <p class="mut" style="margin:6px 0 10px">Tvoja zbierka modelov v cloude – na ukázanie tvorby, do Tvorivej učebne alebo do hry. Každý model má odkaz s 3D náhľadom.</p>
+    <div id="m3Lib"><p class="mut">Načítavam…</p></div>
+  </div>
+</section>
+
 <!-- ============ CLOUD ============ -->
 <style>
 .link{display:flex;gap:8px;align-items:center;background:var(--lime);color:#0f2b24;border-radius:14px;padding:12px;margin:10px 0;word-break:break-all;font-weight:600}
@@ -457,7 +519,7 @@ async function saveFile(name, data) {
     // samostatná Safari appka: ponuka Zdieľať (Uložiť do Fotiek / Súborov), inak stiahnutie
     const blob = data instanceof Blob ? data : new Blob([data]);
     const ext = (name.split('.').pop() || '').toLowerCase();
-    const types = { jpg: 'image/jpeg', png: 'image/png', webp: 'image/webp', gif: 'image/gif', mp4: 'video/mp4', webm: 'video/webm', mp3: 'audio/mpeg', m4a: 'audio/mp4', pdf: 'application/pdf', zip: 'application/zip', txt: 'text/plain' };
+    const types = { jpg: 'image/jpeg', png: 'image/png', webp: 'image/webp', gif: 'image/gif', mp4: 'video/mp4', webm: 'video/webm', mp3: 'audio/mpeg', m4a: 'audio/mp4', pdf: 'application/pdf', zip: 'application/zip', txt: 'text/plain', stl: 'model/stl', glb: 'model/gltf-binary', obj: 'text/plain', gcode: 'text/x-gcode' };
     const file = new File([blob], name, { type: types[ext] || blob.type || 'application/octet-stream' });
     try { if (navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file] }); return true; } }
     catch (e) { if (e && e.name === 'AbortError') return false; }
@@ -1375,7 +1437,7 @@ $('txtSave').onclick = () => saveFile('text.txt', $('txtA').value);
 /* =====================================================================
    CLOUD – dočasné súbory na prenos do počítača
    ===================================================================== */
-const APPV = '2026-12-05d';
+const APPV = '2026-12-05e';
 /* --- verzia a aktualizácia --- */
 $('verV').textContent = APPV;
 async function verCheck(manual) {
@@ -1488,6 +1550,13 @@ $('p-cld').addEventListener('click', async (e) => {
     try { await api('/api/box/' + d.dataset.del, { method: 'DELETE' }); toast('Zmazané'); cList(); } catch (er) { toast(er.message); }
   }
 });
+
+/* --- spoločné funkcie pre 3D modul --- */
+window.KONV = { $, esc, fmtB, toast, run, prog, done, showResult, chips, setChip, api, cloudOK, setCancel: (f) => { cancelFn = f; } };
+let m3P = null;
+const m3Load = () => { if (!m3P) { m3P = import(new URL('3d.js', location.href).href).catch((e) => { m3P = null; toast('3D modul sa nenačítal: ' + e.message); }); } };
+document.querySelector('.tabs').addEventListener('click', (e) => { if (e.target.closest('button')?.dataset.tab === 'm3') m3Load(); });
+if (document.querySelector('[data-tab=m3]').getAttribute('aria-selected') === 'true') m3Load();
 
 /* --- editor strany --- */
 let ED = { p: null, vp: null, scale: 1, rect: null, mode: 'sel' };

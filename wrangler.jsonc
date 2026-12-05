@@ -6,7 +6,7 @@
   "assets": {
     "directory": "./public",
     "binding": "ASSETS",
-    "run_worker_first": ["/api/*", "/s/*"]
+    "run_worker_first": ["/api/*", "/s/*", "/m/*"]
   },
   "r2_buckets": [{ "binding": "CLOUD", "bucket_name": "konvertor-cloud" }],
   "triggers": { "crons": ["17 3 * * *"] },
