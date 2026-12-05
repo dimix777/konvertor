@@ -11,7 +11,8 @@ Konvertor obrázkov, videa, zvuku a PDF pre iPhone. Všetko sa spracúva priamo 
 Otvor adresu appky v Safari → Zdieľať → **Pridať na plochu**.
 
 ## Súbory
-- `index.html` – celá appka
+- `public/` – appka (index.html, share.html, ff/, lib/)
+- `worker/index.js` – mini cloud (API)
 - `ff/` – konvertor videa a zvuku (ffmpeg.wasm, rozdelený na 2 časti kvôli limitu 25 MB na súbor)
 - `lib/` – knižnice (pdf.js, pdf-lib, JSZip, Mediabunny – kódovanie čipom telefónu)
 - `sw.js`, `manifest.json` – offline režim a ikona na ploche
