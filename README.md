@@ -22,4 +22,3 @@ Otvor adresu appky v Safari → Zdieľať → **Pridať na plochu**.
 - Nahrávať a mazať môže len ten, kto pozná tajný kľúč: Cloudflare → Workers & Pages → `konvertor` → Settings → Variables and Secrets → **Add** → typ *Secret*, názov `UPLOAD_KEY`, hodnota = tvoj kľúč.
 - Balík môže mať heslo, platnosť (1 h – 30 dní alebo kým ho nezmažeš) a jednorazové stiahnutie. Vypršané balíky sa mažú raz denne.
 - Odkaz na stiahnutie: `/s/<id>` – v počítači stiahneš všetko ako ZIP alebo po jednom.
-
