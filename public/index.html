@@ -352,6 +352,12 @@ select.sel{min-height:44px;border-radius:10px}
         <select id="m3Inf" class="sel" style="width:100%"><option value="10">10 %</option><option value="15" selected>15 %</option><option value="20">20 %</option><option value="40">40 % – pevné</option><option value="100">100 %</option></select>
         <label class="sw"><span>Podpery (pre previsy)</span><input type="checkbox" id="m3Sup"></label>
         <label class="sw"><span>Okraj (brim) – lepšia priľnavosť malých dielov</span><input type="checkbox" id="m3Brim"></label>
+        <div class="lbl">Farby (zmena filamentu podľa výšky)</div>
+        <div class="row"><span>Prvá farba</span><input type="color" id="m3C0" value="#3fbf98" style="width:48px;height:40px;border:0;background:none" aria-label="Prvá farba"></div>
+        <div id="m3Stops"></div>
+        <div class="row" style="margin-top:6px"><button class="chip" id="m3AddStop">+ Zmena farby</button></div>
+        <div id="m3Hints" class="chips" style="margin-top:6px"></div>
+        <p class="mut" style="margin:4px 0 0">V tejto výške tlačiareň zastaví (M600), vysunie filament a vyzve ťa vložiť inú farbu – ako v PrusaSliceri.</p>
         <p class="mut" style="margin:0">Pre Prusa MK4S s tryskou 0,4 mm. G-code sa vytvorí v telefóne, ulož ho na USB kľúč cez Súbory.</p>
       </div>
     </div>
@@ -1437,7 +1443,7 @@ $('txtSave').onclick = () => saveFile('text.txt', $('txtA').value);
 /* =====================================================================
    CLOUD – dočasné súbory na prenos do počítača
    ===================================================================== */
-const APPV = '2026-12-05e';
+const APPV = '2026-12-07a';
 /* --- verzia a aktualizácia --- */
 $('verV').textContent = APPV;
 async function verCheck(manual) {

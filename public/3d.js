@@ -17,7 +17,7 @@ const PRUSA = { w: 250, d: 210, h: 220 };     // tlačová plocha Prusa MK4S (mm
 /* ---------------- prehliadač ---------------- */
 const cv = $('m3Cv');
 const renderer = new THREE.WebGLRenderer({ canvas: cv, antialias: true, preserveDrawingBuffer: true, alpha: true });
-renderer.setPixelRatio(Math.min(2, devicePixelRatio || 1));
+renderer.setPixelRatio(Math.min(2, devicePixelRatio || 1)); renderer.localClippingEnabled = true;
 const scene = new THREE.Scene();
 const cam = new THREE.PerspectiveCamera(40, 1, 0.1, 100000);
 const ctl = new T.OrbitControls(cam, cv); ctl.enableDamping = true;
@@ -96,7 +96,9 @@ async function loadModel(files) {
     else if (ext === '3mf') { obj = new T.ThreeMFLoader().parse(buf); }
     else throw new Error('Tento formát nepoznám');
     // prevod do mm a zoznam sietí
-    const root = new THREE.Group(); root.add(obj); root.scale.setScalar(unit); root.updateMatrixWorld(true);
+    const root = new THREE.Group(); root.add(obj); root.scale.setScalar(unit);
+    if (['stl', '3mf', 'ply'].includes(ext)) root.rotation.x = -Math.PI / 2; // formáty pre 3D tlač majú Z hore, náhľad Y hore
+    root.updateMatrixWorld(true);
     // zapečie transformácie do geometrie (jednoduchšie ďalšie úpravy)
     const meshes = [];
     root.traverse((o) => {
@@ -143,7 +145,65 @@ async function rebuild(fit) {
   if (grid) scene.remove(grid);
   const span = Math.max(d.x, d.z, 20) * 1.6; grid = new THREE.GridHelper(span, 10, 0x6b8f84, 0x2c3c37); scene.add(grid);
   if (fit) { const r = Math.max(d.x, d.y, d.z); const asp = cv.clientWidth / (cv.clientHeight || 1); const dist = r * 1.7 * Math.max(1, 1 / asp); cam.position.copy(new THREE.Vector3(0.62, 0.48, 0.72).normalize().multiplyScalar(dist)); ctl.target.set(0, d.y / 2, 0); cam.near = r / 200; cam.far = r * 200; cam.updateProjectionMatrix(); }
-  draw(); info(); estimate();
+  colorPreview(); draw(); info(); estimate();
+}
+
+/* ---------------- zmena farby podľa výšky (M600) ---------------- */
+const stops = []; // [{h, c}]
+const lhNow = () => +$('m3Lh').value;
+const snap = (h) => { const lh = lhNow(); const n = Math.max(1, Math.floor((h - 0.2) / lh + 1e-6) + 1); return { n, z: +(0.2 + n * lh).toFixed(3), below: +(0.2 + (n - 1) * lh).toFixed(3) }; }; // prvá vrstva nad výškou
+function featureHeights() {
+  // výšky, kde končí nejaká časť modelu (vodorovné horné plochy) – typicky podklad kľúčenky, písmo…
+  if (!built) return [];
+  const hs = new Set(); const a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3(), n = new THREE.Vector3();
+  built.group.updateMatrixWorld(true);
+  built.group.traverse((o) => {
+    if (!o.isMesh) return; const g = o.geometry, p = g.attributes.position, ix = g.index; const tris = ix ? ix.count / 3 : p.count / 3;
+    const step = Math.max(1, Math.floor(tris / 60000));
+    for (let t = 0; t < tris; t += step) {
+      const i0 = ix ? ix.getX(t * 3) : t * 3, i1 = ix ? ix.getX(t * 3 + 1) : t * 3 + 1, i2 = ix ? ix.getX(t * 3 + 2) : t * 3 + 2;
+      a.fromBufferAttribute(p, i0).applyMatrix4(o.matrixWorld); b.fromBufferAttribute(p, i1).applyMatrix4(o.matrixWorld); c.fromBufferAttribute(p, i2).applyMatrix4(o.matrixWorld);
+      n.subVectors(c, b).cross(new THREE.Vector3().subVectors(a, b)).normalize();
+      if (n.y > 0.995 || n.y < -0.995) { if (n.y > 0) { const y = Math.round(((a.y + b.y + c.y) / 3) * 10) / 10; hs.add(y); } }
+    }
+  });
+  const top = built.dims[2];
+  return [...hs].filter((y) => y > 0.25 && y < top - 0.15).sort((x, y) => x - y).slice(0, 8);
+}
+function renderStops() {
+  stops.sort((x, y) => x.h - y.h);
+  $('m3Stops').innerHTML = stops.map((s, i) => { const sn = snap(s.h); return `<div class="row" style="margin-top:6px"><span>Od</span><input type="number" data-sh="${i}" value="${s.h}" step="0.1" min="0.2" inputmode="decimal" style="width:84px" aria-label="Výška v mm"><span>mm</span><input type="color" data-sc="${i}" value="${s.c}" style="width:48px;height:40px;border:0;background:none" aria-label="Farba"><span class="mut">nová farba od vrstvy ${sn.n + 1} (nad ${String(sn.below).replace('.', ',')} mm)</span><button class="chip" data-sx="${i}" aria-label="Odstrániť">×</button></div>`; }).join('');
+  const hints = featureHeights();
+  $('m3Hints').innerHTML = hints.length ? '<span class="mut" style="align-self:center">Tvar sa mení vo výške:</span>' + hints.map((h) => `<button class="chip" data-hint="${h}">${String(h).replace('.', ',')} mm</button>`).join('') : '';
+  colorPreview(); draw();
+}
+const PAL = ['#ff6f59', '#ffd84a', '#2f6fde', '#ffffff', '#111111', '#a04bd6'];
+function addStop(h) {
+  const top = built ? built.dims[2] : 10;
+  if (h == null) h = Math.round(Math.min(top - 0.2, (stops.length ? stops[stops.length - 1].h + 1 : top / 2)) * 10) / 10;
+  stops.push({ h: Math.max(0.2, h), c: PAL[stops.length % PAL.length] }); renderStops();
+}
+$('m3AddStop').onclick = () => addStop();
+$('m3Hints').addEventListener('click', (e) => { const b = e.target.closest('[data-hint]'); if (b) addStop(+b.dataset.hint); });
+$('m3Stops').addEventListener('input', (e) => { const h = e.target.dataset.sh, c = e.target.dataset.sc; if (h != null) { stops[+h].h = Math.max(0.2, +e.target.value || 0.2); colorPreview(); draw(); deb(renderStops, 900); } if (c != null) { stops[+c].c = e.target.value; colorPreview(); draw(); } });
+$('m3Stops').addEventListener('click', (e) => { const x = e.target.closest('[data-sx]'); if (x) { stops.splice(+x.dataset.sx, 1); renderStops(); } });
+$('m3C0').oninput = () => { colorPreview(); draw(); };
+$('m3Lh').addEventListener('change', renderStops);
+let prevGroup = null;
+function colorPreview() {
+  if (prevGroup) { holder.remove(prevGroup); prevGroup = null; }
+  if (!built) return;
+  const on = S.fmt === 'gcode' && stops.length;
+  built.group.visible = !on; if (!on) return;
+  prevGroup = new THREE.Group(); built.group.updateMatrixWorld(true);
+  const bands = [{ lo: -1e9, c: $('m3C0').value }, ...stops.map((s) => ({ lo: snap(s.h).below + 0.01, c: s.c }))];
+  bands.forEach((bd, i) => {
+    const hi = i + 1 < bands.length ? bands[i + 1].lo : 1e9;
+    const planes = [new THREE.Plane(new THREE.Vector3(0, 1, 0), -bd.lo), new THREE.Plane(new THREE.Vector3(0, -1, 0), hi)];
+    const mat = new THREE.MeshStandardMaterial({ color: bd.c, roughness: 0.55, clippingPlanes: planes, side: THREE.DoubleSide });
+    built.group.traverse((o) => { if (o.isMesh) { const m = new THREE.Mesh(o.geometry, mat); m.matrixAutoUpdate = false; m.matrix.copy(o.matrixWorld); prevGroup.add(m); } });
+  });
+  holder.add(prevGroup);
 }
 function info() {
   const [x, y, z] = built.dims; const t0 = S.meshes.reduce((a, m) => a + m.tris0, 0);
@@ -291,10 +351,19 @@ async function slice() {
     if (si > 0) text = text.slice(0, si).split('\n').filter((l) => !/^M(104|109|140|190|105)\b/.test(l)).join('\n') + text.slice(si);
     const mm3 = metadata.filamentUsage || 0, grams = mm3 * (m.n === 'PLA' ? 1.24 : 1.27) / 1000, meters = mm3 / (Math.PI * 0.875 * 0.875) / 1000;
     const secs = metadata.printTime || 0;
-    text = `; Vytvorené v appke Konvertor pre Prusa MK4S\n; ${m.n}, vrstva ${lh} mm, výplň ${inf} %${sup ? ', podpery' : ''}${brim ? ', okraj (brim)' : ''}\n; odhad: ${fmtTime(secs)}, ${grams.toFixed(1)} g filamentu\n` + text.replace(/;MIN[XYZ]:.*\n|;MAX[XYZ]:.*\n/g, '').replace(/^;TIME:\d+/m, ';TIME:' + Math.round(secs)).replace(/^;Filament used: .*$/m, ';Filament used: ' + meters.toFixed(2) + 'm');
+    if (stops.length) {
+      // vloží M600 na začiatok prvej vrstvy nad každou zvolenou výškou (ako PrusaSlicer)
+      const todo = stops.map((s) => ({ ...s, z: snap(s.h).z, b: snap(s.h).below })).sort((x, y) => x.z - y.z);
+      text = text.replace(/^;LAYER:(\d+)$/gm, (line, n) => {
+        const ztop = 0.2 + (+n) * lh; let add = '';
+        while (todo.length && ztop >= todo[0].z - 1e-4) { const s = todo.shift(); add += `\nM117 Zmena farby nad ${s.b} mm\nM600 ; zmena farby nad ${s.b} mm (${s.c})`; }
+        return line + add;
+      });
+    }
+    text = `; Vytvorené v appke Konvertor pre Prusa MK4S\n; ${m.n}, vrstva ${lh} mm, výplň ${inf} %${sup ? ', podpery' : ''}${brim ? ', okraj (brim)' : ''}\n${stops.length ? '; zmeny farby (M600): ' + stops.map((s) => 'nad ' + snap(s.h).below + ' mm').join(', ') + '\n' : ''}; odhad: ${fmtTime(secs)}, ${grams.toFixed(1)} g filamentu\n` + text.replace(/;MIN[XYZ]:.*\n|;MAX[XYZ]:.*\n/g, '').replace(/^;TIME:\d+/m, ';TIME:' + Math.round(secs)).replace(/^;Filament used: .*$/m, ';Filament used: ' + meters.toFixed(2) + 'm');
     done();
     const name = (S.name.replace(/[^\p{L}\p{N} _-]/gu, '').trim() || 'model') + `_${m.n}_${lh}mm.gcode`;
-    showResult([{ name, blob: new Blob([text], { type: 'text/plain' }), kind: 'file', note: `${fmtTime(secs)} · ${grams.toFixed(1)} g · ${meters.toFixed(2).replace('.', ',')} m filamentu` }], 0, 'G-code hotový');
+    showResult([{ name, blob: new Blob([text], { type: 'text/plain' }), kind: 'file', note: `${fmtTime(secs)} · ${grams.toFixed(1)} g · ${meters.toFixed(2).replace('.', ',')} m filamentu${stops.length ? ' · ' + (stops.length + 1) + ' farby' : ''}` }], 0, 'G-code hotový');
     $('resNote').textContent = 'Ulož cez Zdieľať → Uložiť do Súborov a vyber USB kľúč (pripojený do iPhonu cez USB-C), potom ho daj do Prusy MK4S. Skontroluj náhľad v tlačiarni pred tlačou. Vytvorené za ' + Math.round((performance.now() - t0) / 1000) + ' s.';
   } catch (e) { done(); toast('Slicovanie zlyhalo: ' + (e.message || e)); console.error(e); }
 }
@@ -310,7 +379,7 @@ chips('m3Size', (v) => { S.size = v; $('m3CustRow').hidden = v !== 'cust'; $('m3
 $('m3Cust').oninput = () => { S.custom = Math.max(1, +$('m3Cust').value || 1); deb(() => rebuild(true)); };
 $('m3Pct').oninput = () => { S.pct = +$('m3Pct').value; $('m3PctV').textContent = S.pct + ' %'; deb(() => rebuild(true)); };
 $('m3Det').oninput = () => { S.detail = +$('m3Det').value; $('m3DetV').textContent = S.detail + ' %'; deb(() => rebuild(false), 250); };
-chips('m3Fmt', (v) => { S.fmt = v; ui(); estimate(); info(); });
+chips('m3Fmt', (v) => { S.fmt = v; ui(); estimate(); info(); if (v === 'gcode') renderStops(); else { colorPreview(); draw(); } });
 chips('m3Tex', (v) => { S.tex = +v; estimate(); });
 ['m3TgtOn', 'm3Mopt'].forEach((id) => $(id).addEventListener('change', () => { ui(); estimate(); }));
 $('m3Tgt').oninput = () => deb(estimate, 400);
