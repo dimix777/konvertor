@@ -145,7 +145,7 @@ async function rebuild(fit) {
   if (grid) scene.remove(grid);
   const span = Math.max(d.x, d.z, 20) * 1.6; grid = new THREE.GridHelper(span, 10, 0x6b8f84, 0x2c3c37); scene.add(grid);
   if (fit) { const r = Math.max(d.x, d.y, d.z); const asp = cv.clientWidth / (cv.clientHeight || 1); const dist = r * 1.7 * Math.max(1, 1 / asp); cam.position.copy(new THREE.Vector3(0.62, 0.48, 0.72).normalize().multiplyScalar(dist)); ctl.target.set(0, d.y / 2, 0); cam.near = r / 200; cam.far = r * 200; cam.updateProjectionMatrix(); }
-  colorPreview(); draw(); info(); estimate();
+  colorPreview(); slRange(); draw(); info(); estimate();
 }
 
 /* ---------------- zmena farby podľa výšky (M600) ---------------- */
@@ -172,23 +172,57 @@ function featureHeights() {
 }
 function renderStops() {
   stops.sort((x, y) => x.h - y.h);
-  $('m3Stops').innerHTML = stops.map((s, i) => { const sn = snap(s.h); return `<div class="row" style="margin-top:6px"><span>Od</span><input type="number" data-sh="${i}" value="${s.h}" step="0.1" min="0.2" inputmode="decimal" style="width:84px" aria-label="Výška v mm"><span>mm</span><input type="color" data-sc="${i}" value="${s.c}" style="width:48px;height:40px;border:0;background:none" aria-label="Farba"><span class="mut">nová farba od vrstvy ${sn.n + 1} (nad ${String(sn.below).replace('.', ',')} mm)</span><button class="chip" data-sx="${i}" aria-label="Odstrániť">×</button></div>`; }).join('');
+  $('m3Stops').innerHTML = stops.map((s, i) => { const sn = snap(s.h); return `<div class="row stopx" data-pick="${i}" aria-current="${i === active}" style="margin-top:6px;padding:2px 4px"><span>Od</span><input type="number" data-sh="${i}" value="${s.h}" step="0.1" min="0.2" inputmode="decimal" style="width:84px" aria-label="Výška v mm"><span>mm</span><input type="color" data-sc="${i}" value="${s.c}" style="width:48px;height:40px;border:0;background:none" aria-label="Farba"><span class="mut">nová farba od vrstvy ${sn.n + 1} (nad ${String(sn.below).replace('.', ',')} mm)</span><button class="chip" data-sx="${i}" aria-label="Odstrániť">×</button></div>`; }).join('');
   const hints = featureHeights();
   $('m3Hints').innerHTML = hints.length ? '<span class="mut" style="align-self:center">Tvar sa mení vo výške:</span>' + hints.map((h) => `<button class="chip" data-hint="${h}">${String(h).replace('.', ',')} mm</button>`).join('') : '';
-  colorPreview(); draw();
+  colorPreview(); slUpdate(); draw();
 }
 const PAL = ['#ff6f59', '#ffd84a', '#2f6fde', '#ffffff', '#111111', '#a04bd6'];
 function addStop(h) {
   const top = built ? built.dims[2] : 10;
   if (h == null) h = Math.round(Math.min(top - 0.2, (stops.length ? stops[stops.length - 1].h + 1 : top / 2)) * 10) / 10;
-  stops.push({ h: Math.max(0.2, h), c: PAL[stops.length % PAL.length] }); renderStops();
+  stops.push({ h: Math.max(0.2, +(+h).toFixed(2)), c: PAL[stops.length % PAL.length] }); active = stops.length - 1; renderStops(); setSl(stops[active].h);
 }
-$('m3AddStop').onclick = () => addStop();
+$('m3AddStop').onclick = () => addStop($('m3SlWrap').hidden ? undefined : +sl.value);
 $('m3Hints').addEventListener('click', (e) => { const b = e.target.closest('[data-hint]'); if (b) addStop(+b.dataset.hint); });
 $('m3Stops').addEventListener('input', (e) => { const h = e.target.dataset.sh, c = e.target.dataset.sc; if (h != null) { stops[+h].h = Math.max(0.2, +e.target.value || 0.2); colorPreview(); draw(); deb(renderStops, 900); } if (c != null) { stops[+c].c = e.target.value; colorPreview(); draw(); } });
-$('m3Stops').addEventListener('click', (e) => { const x = e.target.closest('[data-sx]'); if (x) { stops.splice(+x.dataset.sx, 1); renderStops(); } });
+$('m3Stops').addEventListener('click', (e) => {
+  const x = e.target.closest('[data-sx]'); if (x) { stops.splice(+x.dataset.sx, 1); active = -1; renderStops(); return; }
+  const r = e.target.closest('[data-pick]'); if (r && !e.target.closest('input')) { active = +r.dataset.pick; renderStops(); setSl(stops[active].h); }
+});
 $('m3C0').oninput = () => { colorPreview(); draw(); };
-$('m3Lh').addEventListener('change', renderStops);
+$('m3Lh').addEventListener('change', () => { slRange(); renderStops(); });
+
+/* ---- posuvník výšky ako v sliceri: ľubovoľná výška po vrstvách, rovina v náhľade ---- */
+let active = -1, plane = null;
+const sl = $('m3Sl');
+function slRange() {
+  if (!built) return; const lh = lhNow(), top = built.dims[2];
+  const layers = Math.max(1, Math.round((top - 0.2) / lh) + 1);
+  sl.min = 0.2; sl.step = lh; sl.max = +(0.2 + (layers - 1) * lh).toFixed(3); $('m3SlN').step = lh; $('m3SlN').max = sl.max;
+  sl.parentElement.querySelector('.m3slb').textContent = '0,2';
+  if (+sl.value > +sl.max || +sl.value < 0.2) sl.value = +(sl.max / 2).toFixed(1);
+  slUpdate();
+}
+function setSl(h) { sl.value = h; slUpdate(); }
+function slUpdate() {
+  if (!built) return; const lh = lhNow(), h = +sl.value;
+  const layer = Math.round((h - 0.2) / lh) + 1, layers = Math.round((+sl.max - 0.2) / lh) + 1;
+  const t = String(+h.toFixed(2)).replace('.', ',');
+  $('m3SlV').textContent = t + ' mm'; if (document.activeElement !== $('m3SlN')) $('m3SlN').value = +h.toFixed(2);
+  $('m3SlL').textContent = `vrstva ${layer} / ${layers}` + (active >= 0 ? ' · posúvaš zmenu ' + (active + 1) : '');
+  // vodorovná rovina vo zvolenej výške
+  const on = S.fmt === 'gcode';
+  if (!plane) { plane = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ color: 0xff6f59, transparent: true, opacity: 0.28, side: THREE.DoubleSide, depthWrite: false })); plane.rotation.x = -Math.PI / 2; scene.add(plane); }
+  plane.visible = on; const span = Math.max(built.dims[0], built.dims[1], 10) * 1.25; plane.scale.set(span, span, 1); plane.position.y = h;
+  draw();
+}
+sl.addEventListener('input', () => {
+  slUpdate();
+  if (active >= 0 && stops[active]) { stops[active].h = +(+sl.value).toFixed(2); colorPreview(); draw(); deb(renderStops, 500); }
+});
+$('m3SlN').addEventListener('input', () => { const v = +$('m3SlN').value; if (!v) return; sl.value = Math.min(+sl.max, Math.max(0.2, v)); sl.dispatchEvent(new Event('input')); });
+$('m3AddHere').onclick = () => addStop(+sl.value);
 let prevGroup = null;
 function colorPreview() {
   if (prevGroup) { holder.remove(prevGroup); prevGroup = null; }
@@ -386,6 +420,7 @@ $('m3Tgt').oninput = () => deb(estimate, 400);
 let debT; const deb = (f, ms = 300) => { clearTimeout(debT); debT = setTimeout(f, ms); };
 function ui() {
   const g = S.fmt === 'gcode';
+  $('m3SlWrap').hidden = !g; $('m3SlRow').hidden = !g; if (typeof slUpdate === 'function') slUpdate();
   $('m3GOpts').hidden = !g; $('m3GlbOpts').hidden = S.fmt !== 'glb';
   $('m3TgtWrap').hidden = g; $('m3TgtRow').hidden = g || !$('m3TgtOn').checked;
   $('m3Go').textContent = g ? 'Vytvoriť G-code' : 'Konvertovať';

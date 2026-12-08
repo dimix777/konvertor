@@ -305,6 +305,11 @@ details.card summary{font-family:"Inter Tight",Inter,sans-serif;font-weight:700;
 </section>
 <!-- ============ 3D ============ -->
 <style>
+.m3wrap{position:relative}
+.m3sl{position:absolute;right:4px;top:8px;bottom:8px;width:52px;display:flex;flex-direction:column;align-items:center;gap:4px;background:light-dark(rgba(255,255,255,.75),rgba(12,20,18,.7));border-radius:12px;padding:6px 0}
+.m3sl input{writing-mode:vertical-lr;direction:rtl;flex:1;width:34px;min-height:0;margin:0;accent-color:var(--cor)}
+.m3slv{font:600 12px/1.2 Inter,sans-serif;font-variant-numeric:tabular-nums;white-space:nowrap}.m3slb{color:var(--mut)}
+.stopx[aria-current=true]{outline:2px solid var(--cor);border-radius:10px}
 .m3cv{width:100%;height:46vh;min-height:260px;display:block;border-radius:14px;background:radial-gradient(circle at 50% 30%,light-dark(#ffffff,#1d2b27),light-dark(#e6ece9,#0e1715));touch-action:none}
 .libi{display:flex;gap:10px;align-items:center;border:1px solid var(--line);border-radius:14px;padding:8px;margin-bottom:8px}
 .libi img{width:84px;height:64px;object-fit:cover;border-radius:10px;background:var(--chip);flex:none}
@@ -318,7 +323,9 @@ select.sel{min-height:44px;border-radius:10px}
   </label>
   <div id="m3Work" hidden>
     <div class="card">
-      <canvas id="m3Cv" class="m3cv"></canvas>
+      <div class="m3wrap"><canvas id="m3Cv" class="m3cv"></canvas>
+        <div class="m3sl" id="m3SlWrap" hidden><span class="m3slv" id="m3SlV">–</span><input type="range" id="m3Sl" min="0.2" max="10" step="0.2" value="5" aria-label="Výška zmeny farby"><span class="m3slv m3slb">0</span></div></div>
+      <div class="row" id="m3SlRow" hidden style="margin-top:8px"><span>Výška</span><input type="number" id="m3SlN" step="0.2" min="0.2" inputmode="decimal" style="width:90px" aria-label="Výška v mm"><span>mm</span><span class="mut" id="m3SlL"></span><button class="chip" id="m3AddHere" style="margin-left:auto">+ Zmena farby tu</button></div>
       <div class="info" id="m3Info"></div>
       <div class="row" style="margin-top:8px"><button class="chip" id="m3RX">↻ X</button><button class="chip" id="m3RY">↻ Y</button><button class="chip" id="m3RZ">↻ Z</button><button class="chip" id="m3New">Iný model</button><button class="chip" id="m3Clr">Vymazať</button></div>
       <p class="mut" style="margin:6px 0 0">Otáčaj prstom, dvoma prstami približuj. Model sa vždy položí na podložku.</p>
@@ -1443,7 +1450,7 @@ $('txtSave').onclick = () => saveFile('text.txt', $('txtA').value);
 /* =====================================================================
    CLOUD – dočasné súbory na prenos do počítača
    ===================================================================== */
-const APPV = '2026-12-07a';
+const APPV = '2026-12-08a';
 /* --- verzia a aktualizácia --- */
 $('verV').textContent = APPV;
 async function verCheck(manual) {
