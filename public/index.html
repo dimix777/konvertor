@@ -160,12 +160,13 @@ input[type=range]{width:100%;accent-color:var(--g2);min-height:32px}
 </style>
 <section class="panel" id="p-vid" hidden>
   <label class="pick">
-    <input type="file" id="vidIn" accept="video/*,.mov,.mp4,.m4v,.webm,.mkv,.avi,.3gp,.mts,.m2ts,.wmv,.flv,.mpg,.mpeg,.ts">
-    <b>Vybrať video</b><span>Z galérie alebo Súborov – MOV z iPhonu, MP4, WebM…</span>
+    <input type="file" id="vidIn" accept="video/*,image/gif,.gif,.mov,.mp4,.m4v,.webm,.mkv,.avi,.3gp,.mts,.m2ts,.wmv,.flv,.mpg,.mpeg,.ts">
+    <b>Vybrať video alebo GIF</b><span>Z galérie alebo Súborov – MOV z iPhonu, MP4, WebM, animovaný GIF…</span>
   </label>
   <div id="vidWork" hidden>
     <div class="card">
       <video id="vidEl" class="media" controls playsinline preload="metadata"></video>
+      <img id="vidGif" class="media" alt="" hidden style="object-fit:contain">
       <div class="info" id="vidInfo"></div>
       <div class="row" style="margin-top:10px"><button class="chip" id="vidNew">Vybrať iné video</button><button class="chip" id="vidClr">Vymazať</button><button class="chip" id="vidToAud">Vytiahnuť zvuk →</button></div>
     </div>
@@ -188,7 +189,7 @@ input[type=range]{width:100%;accent-color:var(--g2);min-height:32px}
     </div>
     <div class="card">
       <h3>Formát a kvalita</h3>
-      <div class="chips" id="vidFmt"><button class="chip" data-v="mp4" aria-pressed="true">MP4 <small>H.264</small></button><button class="chip" data-v="webm" aria-pressed="false">WebM <small>pomalšie</small></button><button class="chip" data-v="gif" aria-pressed="false">GIF</button></div>
+      <div class="chips" id="vidFmt"><button class="chip" data-v="mp4" aria-pressed="true">MP4 <small>H.264</small></button><button class="chip" data-v="mov" aria-pressed="false">MOV <small>iPhone</small></button><button class="chip" data-v="webm" aria-pressed="false">WebM <small>pomalšie</small></button><button class="chip" data-v="gif" aria-pressed="false">GIF</button></div>
       <label class="sw" style="margin-top:8px"><span>Presná veľkosť súboru</span><input type="checkbox" id="vidTgtOn"></label>
       <div class="row" id="vidTgtRow" hidden><span>Najviac</span><input type="number" id="vidTgt" value="25" step="1" min="0.5" inputmode="decimal"><span>MB</span></div>
       <div id="vidQRow"><div class="lbl">Kvalita: <span class="val" id="vidQV"></span></div><input type="range" id="vidQ" min="0" max="16" value="8"></div>
@@ -197,6 +198,9 @@ input[type=range]{width:100%;accent-color:var(--g2);min-height:32px}
       <div class="lbl" id="vidSpdL">Rýchlosť spracovania</div>
       <div class="chips" id="vidSpd"><button class="chip" data-v="ultrafast" aria-pressed="true">Najrýchlejšie</button><button class="chip" data-v="veryfast" aria-pressed="false">Vyvážené</button><button class="chip" data-v="medium" aria-pressed="false">Menší súbor</button></div>
       <label class="sw" style="margin-top:6px"><span>Bez zvuku</span><input type="checkbox" id="vidMute"></label>
+      <div id="vidLoopRow" hidden><div class="lbl">Opakovať GIF</div>
+        <div class="chips" id="vidLoop"><button class="chip" data-v="1" aria-pressed="true">1×</button><button class="chip" data-v="2" aria-pressed="false">2×</button><button class="chip" data-v="3" aria-pressed="false">3×</button><button class="chip" data-v="5" aria-pressed="false">5×</button><button class="chip" data-v="10" aria-pressed="false">10×</button></div>
+        <p class="mut" style="margin:4px 0 0">Krátky GIF môžeš vo videu niekoľkokrát zopakovať.</p></div>
     </div>
     </div>
     <div class="sticky"><button class="btn" id="vidProbe">Presný odhad</button><button class="btn pri" id="vidGo">Konvertovať</button></div>
@@ -532,7 +536,7 @@ async function saveFile(name, data) {
     // samostatná Safari appka: ponuka Zdieľať (Uložiť do Fotiek / Súborov), inak stiahnutie
     const blob = data instanceof Blob ? data : new Blob([data]);
     const ext = (name.split('.').pop() || '').toLowerCase();
-    const types = { jpg: 'image/jpeg', png: 'image/png', webp: 'image/webp', gif: 'image/gif', mp4: 'video/mp4', webm: 'video/webm', mp3: 'audio/mpeg', m4a: 'audio/mp4', pdf: 'application/pdf', zip: 'application/zip', txt: 'text/plain', stl: 'model/stl', glb: 'model/gltf-binary', obj: 'text/plain', gcode: 'text/x-gcode' };
+    const types = { jpg: 'image/jpeg', png: 'image/png', webp: 'image/webp', gif: 'image/gif', mp4: 'video/mp4', mov: 'video/quicktime', webm: 'video/webm', mp3: 'audio/mpeg', m4a: 'audio/mp4', pdf: 'application/pdf', zip: 'application/zip', txt: 'text/plain', stl: 'model/stl', glb: 'model/gltf-binary', obj: 'text/plain', gcode: 'text/x-gcode' };
     const file = new File([blob], name, { type: types[ext] || blob.type || 'application/octet-stream' });
     try { if (navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file] }); return true; } }
     catch (e) { if (e && e.name === 'AbortError') return false; }
@@ -973,7 +977,7 @@ $('vidSizes').innerHTML = VSIZES.map((s) => `<button class="chip" data-v="${s.k}
 chips('vidSizes', (v) => { V.size = v; vidUI(); });
 chips('vidFit', (v) => { V.fit = v; vidUI(); });
 chips('vidFmt', (v) => { V.fmt = v; if (v === 'gif') { setChip('vidFps', 10); if (V.size === 'orig') { V.size = '480'; setChip('vidSizes', '480'); } } vidUI(); });
-const vFps = chips('vidFps', () => vidUI()), vSpd = chips('vidSpd', () => vidUI());
+const vFps = chips('vidFps', () => vidUI()), vSpd = chips('vidSpd', () => vidUI()), vLoop = chips('vidLoop', () => vidUI());
 let hwOK = !!window.VideoEncoder; V.eng = hwOK ? 'hw' : 'ff';
 try { const e = localStorage.getItem('konv-eng'); if (e && hwOK) V.eng = e; } catch {}
 chips('vidEng', (v) => { V.eng = v; try { localStorage.setItem('konv-eng', v); } catch {} vidUI(); });
@@ -995,16 +999,20 @@ async function mbProbe(file) {
 ['vidQ', 'vidTgt'].forEach((id) => $(id).addEventListener('input', () => vidUI()));
 ['vidCopy', 'vidTgtOn', 'vidMute'].forEach((id) => $(id).addEventListener('change', () => vidUI()));
 $('vidNew').onclick = () => $('vidIn').click();
-$('vidClr').onclick = () => { vEl.pause(); URL.revokeObjectURL(vEl.src); vEl.removeAttribute('src'); vEl.load(); V.file = null; V.info = null; V.w = V.h = V.dur = 0; $('vidWork').hidden = true; };
+$('vidClr').onclick = () => { vEl.pause(); URL.revokeObjectURL(vEl.src); vEl.removeAttribute('src'); vEl.load(); $('vidGif').hidden = true; vEl.hidden = false; V.file = null; V.info = null; V.w = V.h = V.dur = 0; $('vidWork').hidden = true; };
 $('vidToAud').onclick = () => { if (!V.file) return; document.querySelector('[data-tab=aud]').click(); loadAud(V.file); };
 const vEl = $('vidEl'); const vTrim = trimUI('vidTrimCard', vEl, () => vidUI());
 $('vidIn').onchange = async (e) => {
   const f = e.target.files[0]; if (!f) return; e.target.value = '';
-  if (vEl.src) URL.revokeObjectURL(vEl.src); V.file = f; V.info = null; V.w = V.h = V.dur = 0; $('vidInfo').innerHTML = ''; vEl.src = URL.createObjectURL(f);
+  if (vEl.src) URL.revokeObjectURL(vEl.src); V.file = f; V.info = null; V.w = V.h = V.dur = 0; $('vidInfo').innerHTML = '';
+  V.isGif = /gif$/i.test(f.type) || /\.gif$/i.test(f.name);
+  $('vidGif').hidden = !V.isGif; vEl.hidden = V.isGif;
+  if (V.isGif) { vEl.removeAttribute('src'); $('vidGif').src = URL.createObjectURL(f); setChip('vidLoop', 1); if (V.fmt === 'gif') { V.fmt = 'mp4'; setChip('vidFmt', 'mp4'); } $('vidGif').onload = () => { V.w = V.w || $('vidGif').naturalWidth; V.h = V.h || $('vidGif').naturalHeight; vidUI(); }; }
+  else vEl.src = URL.createObjectURL(f);
   $('vidWork').hidden = false;
   vEl.onloadedmetadata = () => { V.w = vEl.videoWidth; V.h = vEl.videoHeight; V.dur = vEl.duration; vTrim.set(V.dur); vidInfo(); };
   vEl.onerror = () => { vidInfo(); };
-  try { V.info = null; if (V.eng === 'hw') { try { V.info = await mbProbe(f); if (!V.info.canDecode) { V.info = null; } } catch { V.info = null; } }
+  try { V.info = null; if (V.eng === 'hw' && !V.isGif) { try { V.info = await mbProbe(f); if (!V.info.canDecode) { V.info = null; } } catch { V.info = null; } }
     if (!V.info) V.info = await ffProbe(f); if (!V.w && V.info.w) { V.w = V.info.w; V.h = V.info.h; } if (!V.dur && V.info.dur) { V.dur = V.info.dur; vTrim.set(V.dur); } vidInfo(); vidUI(); }
   catch (err) { done(); toast(err.message); }
 };
@@ -1019,7 +1027,7 @@ function vidPlan() {
   if (p.w) { W = p.w; H = p.h; box = true; }
   else if (p.k !== 'orig') { const t = +p.k, sh0 = Math.min(sw, sh); const k = Math.min(1, t / sh0); W = sw * k; H = sh * k; }
   const fpsSel = +vFps(); const srcFps = (V.info && V.info.fps) || 30; let fps = fpsSel ? Math.min(fpsSel, srcFps) : srcFps;
-  const gif = V.fmt === 'gif', webm = V.fmt === 'webm'; const audio = !$('vidMute').checked && !gif && !(V.info && !V.info.acodec);
+  const gif = V.fmt === 'gif', webm = V.fmt === 'webm', mov = V.fmt === 'mov'; const loops = V.isGif ? +(vLoop() || 1) : 1; const audio = !$('vidMute').checked && !gif && !(V.info && !V.info.acodec);
   const abr = audio ? (V.eng === 'hw' && V.info && V.info.abr ? V.info.abr : 128) : 0;
   let crf = CRF[+$('vidQ').value], vbr = 0, auto = '';
   if ($('vidTgtOn').checked && !gif) {
@@ -1036,10 +1044,10 @@ function vidPlan() {
     }
   }
   W = Math.round(W / 2) * 2; H = Math.round(H / 2) * 2;
-  const hw = V.eng === 'hw' && !gif && !webm && !$('vidCopy').checked;
+  const hw = V.eng === 'hw' && !gif && !webm && !V.isGif && !$('vidCopy').checked;
   if (hw && !vbr) { const bpp = 0.075 * Math.pow(2, (23 - crf) / 6) * 1.35; vbr = Math.max(200, Math.round(W * H * fps * bpp / 1000)); }
   if (webm && !vbr) { const bpp = 0.075 * Math.pow(2, (23 - crf) / 6) * 1.3; vbr = Math.max(150, Math.round(W * H * fps * bpp / 1000)); }
-  return { outDur, W, H, box, fps, fpsSel, abr, audio, crf, vbr, gif, webm, hw, auto, speed: vSpd() };
+  return { outDur: outDur * loops, trimDur: outDur, loops, W, H, box, fps, fpsSel, abr, audio, crf, vbr, gif, webm, mov, hw, auto, speed: vSpd() };
 }
 function vidEstimate(pl) {
   if ($('vidCopy').checked) return V.file.size * (pl.outDur / (V.dur || pl.outDur));
@@ -1054,6 +1062,8 @@ function vidUI() {
   if (!V.file) return;
   const copy = $('vidCopy').checked; $('vidOpts').hidden = copy;
   $('vidFitRow').hidden = !VSIZES.find((s) => s.k === V.size).w;
+  $('vidLoopRow').hidden = !V.isGif || V.fmt === 'gif';
+  $('vidCopy').closest('.card').hidden = !!V.isGif; if (V.isGif && $('vidCopy').checked) { $('vidCopy').checked = false; }
   $('vidTgtRow').hidden = !$('vidTgtOn').checked; $('vidQRow').hidden = $('vidTgtOn').checked || V.fmt === 'gif';
   $('vidTgtOn').closest('.sw').hidden = V.fmt === 'gif';
   $('vidQV').textContent = QN(+$('vidQ').value);
@@ -1070,7 +1080,8 @@ function vidArgs(pl, inPath, out, sampleAt) {
   const a = ['-hide_banner', '-y'];
   const ss = sampleAt != null ? sampleAt : vTrim.s, len = sampleAt != null ? Math.min(3, pl.outDur) : pl.outDur;
   if (ss > 0) a.push('-ss', ss.toFixed(3));
-  a.push('-i', inPath, '-t', len.toFixed(3));
+  if (V.isGif) a.push('-t', (sampleAt != null ? Math.min(3, pl.trimDur) : pl.trimDur).toFixed(3), '-i', inPath);
+  else a.push('-i', inPath, '-t', len.toFixed(3));
   if ($('vidCopy').checked) {
     a.push('-map', '0:v:0?', '-map', '0:a:0?', '-c', 'copy', '-avoid_negative_ts', 'make_zero');
     if (V.info && /hevc|h265/.test(V.info.vcodec || '')) a.push('-tag:v', 'hvc1');
@@ -1080,6 +1091,13 @@ function vidArgs(pl, inPath, out, sampleAt) {
   if (pl.box) f.push(V.fit === 'crop' ? `scale=${pl.W}:${pl.H}:force_original_aspect_ratio=increase:flags=bicubic,crop=${pl.W}:${pl.H}` : `scale=${pl.W}:${pl.H}:force_original_aspect_ratio=decrease:flags=bicubic,pad=${pl.W}:${pl.H}:(ow-iw)/2:(oh-ih)/2:color=black`);
   else if (pl.W !== V.w || pl.H !== V.h) f.push(`scale=${pl.W}:${pl.H}:flags=bicubic`);
   if (pl.fpsSel && pl.fpsSel < ((V.info && V.info.fps) || 999)) f.push('fps=' + pl.fpsSel);
+  if (V.isGif && !pl.gif) {
+    // GIF má premenlivé časovanie snímok – prevedie sa na plynulé video, voliteľne zopakované
+    const fr = Math.min(60, Math.max(5, Math.round(pl.fpsSel || (V.info && V.info.fps) || 15)));
+    f.unshift(`fps=${fr}`);
+    if (pl.loops > 1 && sampleAt == null) f.push(`loop=loop=${pl.loops - 1}:size=32767:start=0`, `setpts=N/(${fr}*TB)`);
+    if (!f.some((x) => x.startsWith('scale='))) f.push('scale=trunc(iw/2)*2:trunc(ih/2)*2');
+  }
   f.push('setsar=1');
   if (pl.gif) {
     a.push('-vf', f.join(',') + ',split[a][b];[a]palettegen=max_colors=192:stats_mode=diff[p];[b][p]paletteuse=dither=bayer:bayer_scale=4', '-loop', '0', out);
@@ -1112,7 +1130,7 @@ async function hwConvert(pl) {
   const M = await getMB();
   run('Konvertujem čipom telefónu…'); prog(0, 'Pripravujem…');
   const input = new M.Input({ source: new M.BlobSource(V.file), formats: M.ALL_FORMATS });
-  const output = new M.Output({ format: new M.Mp4OutputFormat({ fastStart: 'in-memory' }), target: new M.BufferTarget() });
+  const output = new M.Output({ format: pl.mov ? new M.MovOutputFormat({ fastStart: 'in-memory' }) : new M.Mp4OutputFormat({ fastStart: 'in-memory' }), target: new M.BufferTarget() });
   const video = { codec: 'avc', bitrate: pl.vbr * 1000, width: pl.W, height: pl.H, fit: pl.box ? (V.fit === 'crop' ? 'cover' : 'contain') : 'fill', allowRotationMetadata: false, forceTranscode: true, keyFrameInterval: 2 };
   if (pl.fpsSel && pl.fpsSel < ((V.info && V.info.fps) || 999)) video.frameRate = pl.fpsSel;
   const conv = await M.Conversion.init({ input, output, video, audio: pl.audio ? {} : { discard: true }, trim: { start: vTrim.s, end: vTrim.e } });
@@ -1131,8 +1149,8 @@ $('vidGo').onclick = async () => {
   if (pl.hw) {
     try {
       const r = await hwConvert(pl);
-      const blob = new Blob([r.data], { type: 'video/mp4' });
-      showResult([{ name: baseName(V.file.name) + (vTrim.full() ? '' : '-strih') + '.mp4', blob, kind: 'vid', note: `${pl.W}×${pl.H}${r.lostAudio ? ' · zvuk sa nedal zachovať' : ''}` }], V.file.size);
+      const blob = new Blob([r.data], { type: pl.mov ? 'video/quicktime' : 'video/mp4' });
+      showResult([{ name: baseName(V.file.name) + (vTrim.full() ? '' : '-strih') + (pl.mov ? '.mov' : '.mp4'), blob, kind: 'vid', note: `${pl.W}×${pl.H}${r.lostAudio ? ' · zvuk sa nedal zachovať' : ''}` }], V.file.size);
       return;
     } catch (e) {
       done(); if (/zrušené|cancel/i.test(e.message)) return;
@@ -1140,11 +1158,11 @@ $('vidGo').onclick = async () => {
       V.eng = 'ff'; setChip('vidEng', 'ff'); vidUI(); return $('vidGo').onclick();
     }
   }
-  const ext = copy ? 'mp4' : pl.gif ? 'gif' : pl.webm ? 'webm' : 'mp4'; const out = '/vystup.' + ext;
+  const ext = copy ? 'mp4' : pl.gif ? 'gif' : pl.webm ? 'webm' : pl.mov ? 'mov' : 'mp4'; const out = '/vystup.' + ext;
   try {
     await ensureMount(V.file);
-    const data = await ffRun(vidArgs(pl, mounted, out), out, pl.outDur, copy ? 'Strihám…' : pl.gif ? 'Vytváram GIF…' : 'Konvertujem video…');
-    const blob = new Blob([data], { type: pl.gif ? 'image/gif' : pl.webm ? 'video/webm' : 'video/mp4' });
+    const data = await ffRun(vidArgs(pl, mounted, out), out, pl.outDur, copy ? 'Strihám…' : pl.gif ? 'Vytváram GIF…' : V.isGif ? 'Prevádzam GIF na video…' : 'Konvertujem video…');
+    const blob = new Blob([data], { type: pl.gif ? 'image/gif' : pl.webm ? 'video/webm' : pl.mov ? 'video/quicktime' : 'video/mp4' });
     showResult([{ name: baseName(V.file.name) + (vTrim.full() ? '' : '-strih') + '.' + ext, blob, kind: pl.gif ? 'img' : 'vid', note: copy ? fmtT(pl.outDur) : `${pl.W}×${pl.H}` }], V.file.size);
   } catch (e) { if (!/zrušené/.test(e.message)) toast(e.message); }
 };
@@ -1450,7 +1468,7 @@ $('txtSave').onclick = () => saveFile('text.txt', $('txtA').value);
 /* =====================================================================
    CLOUD – dočasné súbory na prenos do počítača
    ===================================================================== */
-const APPV = '2026-12-08a';
+const APPV = '2026-12-09a';
 /* --- verzia a aktualizácia --- */
 $('verV').textContent = APPV;
 async function verCheck(manual) {
